@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { advance, assign, cleanTitle, doing, fit, floor, gist, head, names, nearest, question, roomOf, route, spot, wander, wants } from "../mods/herdr-ai-office/office.js";
+import { advance, assign, cleanTitle, doing, fit, floor, gist, head, names, nearest, pending, question, roomOf, route, spot, wander, wants } from "../mods/herdr-ai-office/office.js";
 import { VIEWS, VIEW_NAMES } from "../mods/herdr-ai-office/scene.js";
 
 const { COVERS, GRID, SCENE, SEATS } = VIEWS.angle;
@@ -95,6 +95,19 @@ describe("the office rules", () => {
     expect(wants({ app: "pi" }, "Which one?")).toBe("Which one?");
     expect(wants(null, null)).toBe(null);
     expect(doing(agent("t1", "a", "blocked"), {}, "a", "something said", "approve Write: hello.txt")).toBe("❗ approve Write: hello.txt");
+  });
+
+  test("who finished with a question left for you still waits for you", () => {
+    const tail = ["", "✻ Sautéed for 12s · done 1:38 PM", "──────── a ─", "❯ ", "────────", "  ⏵⏵ auto mode on"];
+    const screen = (...message) => ["● Bash(bun test)", "  ⎿  ok", "", ...message, ...tail].join("\n");
+    expect(pending(screen("● The tests pass.", "", "  Can I push", "  it now?"))).toBe("Can I push it now?");
+    expect(pending(screen("● Done with the fix.", "", "  Still waiting for your ok on the push."))).toBe("Still waiting for your ok on the push.");
+    expect(pending(screen("● Sigo esperando o seu ok dos quatro itens."))).toBe("Sigo esperando o seu ok dos quatro itens.");
+    expect(pending(screen("● Is it right? Yes.", "", "  Pushed the fix."))).toBe(null);
+    expect(pending(["● All good?", "", "● Bash(bun test)", "  ⎿  ok", ...tail].join("\n"))).toBe(null);
+    expect(pending("$ ls\nfoo?")).toBe(null);
+    expect(pending(null)).toBe(null);
+    expect(doing(agent("t1", "a", "done"), SEATS.review[0], "a", "Pushed", "Can I push it now?")).toBe("❓ Can I push it now?");
   });
 
   test("what the agent is doing is read from its screen: the last thing it said, or its recap once it stopped", () => {

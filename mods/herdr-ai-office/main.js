@@ -13,7 +13,7 @@
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { agents, terminals, theme, run, settings, hc, checking, shared, setShared, window as appWindow } from "herdr";
-import { STATUS, names, assign, doing, gist, question, wants, fit, short, floor, head, advance, wander, spot, nearest } from "./office.js";
+import { STATUS, names, assign, doing, gist, question, wants, pending, fit, short, floor, head, advance, wander, spot, nearest } from "./office.js";
 import { VIEWS, VIEW_NAMES } from "./scene.js";
 
 // The folder of this mod under ~/.config/herdr-app. Renamed the folder? Rename it here too.
@@ -44,6 +44,7 @@ export default class Office extends View {
     this.ticks = 0;
     this.said = new Map();  // address -> what its screen says it is doing
     this.asked = new Map(); // address -> the question on its screen, while it waits for the person
+    this.left = new Map();  // address -> what it left for the person to answer, while it is done
     this.turn = 0;
     this.hold = null;       // who is in the air, carried by the mouse: { address, x, y, sx, sy, moved, t0 }
     this.paf = null;        // the slap of who got loose: { x, y, until }
@@ -96,19 +97,21 @@ export default class Office extends View {
     const all = agents(); if (all.length === 0 || this.listening) return;
     for (const id of [...this.said.keys()]) if (!all.some((a) => a.address === id)) this.said.delete(id);
     for (const id of [...this.asked.keys()]) if (all.find((a) => a.address === id)?.status !== "blocked") this.asked.delete(id);
-    // Whoever just started waiting is read first: the person should see what it wants at once.
-    const a = all.find((a) => a.status === "blocked" && !this.asked.has(a.address)) ?? all[this.turn++ % all.length];
+    for (const id of [...this.left.keys()]) if (all.find((a) => a.address === id)?.status !== "done") this.left.delete(id);
+    // Whoever just started waiting, or just finished, is read first: the person should see what it wants at once.
+    const a = all.find((a) => (a.status === "blocked" && !this.asked.has(a.address)) || (a.status === "done" && !this.left.has(a.address))) ?? all[this.turn++ % all.length];
     this.listening = true;
     cx.spawn(async (cx) => {
-      let said = null, asked = null;
+      let said = null, asked = null, left = null;
       try {
         const r = await hc(["read", a.address, "--json"]);
-        if (r.code === 0) { const text = JSON.parse(r.stdout).text; said = gist(text, a.status === "working"); asked = question(text); }
+        if (r.code === 0) { const text = JSON.parse(r.stdout).text; said = gist(text, a.status === "working"); asked = question(text); left = pending(text); }
       } catch { /* no screen to read: the bubble says the status */ }
       this.listening = false;
       let changed = false;
       if ((this.said.get(a.address) ?? null) !== said) { this.said.set(a.address, said); changed = true; }
       if (a.status === "blocked" && this.asked.get(a.address) !== asked) { this.asked.set(a.address, asked); changed = true; }
+      if (a.status === "done" && this.left.get(a.address) !== left) { this.left.set(a.address, left); changed = true; }
       if (changed) cx.notify();
     });
   }
@@ -127,7 +130,9 @@ export default class Office extends View {
     this.first = false;
     const view = VIEWS[shared(VIEW_KEY)] ? shared(VIEW_KEY) : "angle", V = { ...VIEWS[view], art: `${ART}/${view}` };
     const f = fit(size.width, size.height, V.SCENE, HEADER);
-    const count = (status) => all.filter((a) => a.status === status).length;
+    // Waiting for the person: blocked on a dialog, or done with a question left to answer.
+    const calls = (a) => a.status === "blocked" || (a.status === "done" && Boolean(this.left.get(a.address)));
+    const count = (status) => all.filter((a) => (status === "blocked" ? calls(a) : a.status === status && !calls(a))).length;
     const px = (n) => Math.round(n * f.k);
 
     const header = h_flex().h(HEADER).flex_none().px(10).gap(12).items_center().text_size(12)
@@ -236,10 +241,12 @@ export default class Office extends View {
     ];
   }
 
-  /** The name and what the agent is doing, over the head. Who waits for you blinks and hops. */
+  /** The name and what the agent is doing, over the head. Who waits for you blinks and hops: blocked on a dialog, or
+   *  done with a question left for you. */
   bubble({ a, seat, m, hx, hy }, name, f, t) {
-    const color = t[a.status] ?? t.unknown, blocked = a.status === "blocked";
-    const asked = blocked ? wants(terminals().find((x) => x.address === a.address)?.report, this.asked.get(a.address)) : null;
+    const owed = a.status === "done" ? this.left.get(a.address) ?? null : null;
+    const blocked = a.status === "blocked" || Boolean(owed), color = blocked ? t.blocked : t[a.status] ?? t.unknown;
+    const asked = owed ?? (blocked ? wants(terminals().find((x) => x.address === a.address)?.report, this.asked.get(a.address)) : null);
     const left = Math.max(2, Math.min(f.w - BUBBLE_W - 2, Math.round(hx * f.k - BUBBLE_W / 2)));
     const top = Math.max(0, Math.round(hy * f.k - BUBBLE_H - 2));
     return h_flex().id(`bw-${a.address}`).absolute().left(left).top(top).w(BUBBLE_W).h(BUBBLE_H).justify_center().items_end()

@@ -85,6 +85,28 @@ export function question(text) {
 }
 
 /**
+ * What an agent that stopped left for the person to answer: the last paragraph of its last message, when that ends in
+ * a question or says it waits for a go-ahead (in English or Portuguese). Null when it just finished. Herdr calls such
+ * an agent "done", not "blocked": only a dialog on the screen blocks.
+ */
+export function pending(text) {
+  const lines = (text ?? "").split("\n");
+  const start = lines.findLastIndex((l) => /^[●⏺]\s+\S/u.test(l) && !/^[●⏺]\s+How is Claude doing/u.test(l));
+  if (start < 0) return null;
+  const paragraphs = [[]];
+  for (let i = start; i < lines.length; i++) {
+    const line = i === start ? lines[i].replace(/^[●⏺]\s+/u, "  ") : lines[i];
+    if (line.trim() === "") { paragraphs.push([]); continue; }
+    if (!/^\s{2}/.test(line)) break;                 // the message is indented; anything else is the screen below it
+    if (/^\s*⎿/u.test(line)) return null;            // a tool's output: the last thing was a step, not a message
+    paragraphs.at(-1).push(line.trim());
+  }
+  const last = paragraphs.filter((p) => p.length).at(-1)?.join(" ") ?? "";
+  const asks = /\?$/.test(last) || /\b(?:waiting (?:for|on) you|awaiting your|need your|your (?:ok|okay|go-ahead|approval|call|decision)|let me know|esperando (?:o )?(?:seu|sua|você)|aguard\w+ (?:o )?(?:seu|sua|você)|seu ok|sua aprovação|me avis[ea])\b/iu.test(last);
+  return asks ? last : null;
+}
+
+/**
  * What a waiting agent wants from the person. First Herdr's own word for it (the `msg` of the agent's report, as in
  * "approve Write: notes.txt"), with each file's path cut to its name. Without one, the question on its screen.
  */
@@ -96,12 +118,12 @@ export function wants(report, asked = null) {
 /**
  * The second line of the bubble. At work: what the agent is doing (`said`, from its screen), else the terminal's
  * title when it is not the name again. Finished: what it did. Resting: the place. Waiting for the person: what it
- * wants (`asked`), or just that it waits.
+ * wants (`asked`), or just that it waits. Finished with something left for the person to answer: that.
  */
 export function doing(agent, seat, name = "", said = null, asked = null) {
   const same = (s) => s.toLowerCase() === name.toLowerCase();
   if (agent.status === "blocked") return `❗ ${asked ?? STATUS.blocked}`;
-  if (agent.status === "done") return `✅ ${said ?? "done"}`;
+  if (agent.status === "done") return asked ? `❓ ${asked}` : `✅ ${said ?? "done"}`;
   if (agent.status === "working") { const title = cleanTitle(agent.title); return said ?? (title && !same(title) ? title : STATUS.working); }
   if (agent.status === "idle") return seat?.label ?? STATUS.idle;
   return STATUS[agent.status] ?? STATUS.unknown;
