@@ -139,3 +139,11 @@ Rode de novo depois de mexer na cena, nos assentos ou nas figuras, e commite o r
 
 - A cena é desenhada pelo código deste repositório.
 - As seis figuras são do projeto [Pixel Agents](https://github.com/pablodelucca/pixel-agents), de Pablo De Lucca, sob a licença MIT, baseadas no pacote [Metro City](https://jik-a-4.itch.io/metrocity-free-topdown-character-pack), de JIK-A-4. O texto da licença está em `mods/herdr-ai-office/art/LICENSE-pixel-agents.txt`.
+
+## Galeria do Herdr
+
+O repositório segue o formato da galeria de mods do Herdr: a pasta `mods/herdr-ai-office/`, o `RECIPE.md` (o roteiro para um agente reconstruir o mod do zero) e o `preview.png`. Quem usa o Herdr pode pedir ao próprio agente para adicionar o mod a partir do endereço da galeria ou deste repositório.
+
+## Licença
+
+MIT, em `LICENSE`. As figuras têm a licença própria, também MIT (veja "Arte").
