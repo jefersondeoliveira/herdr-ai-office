@@ -223,6 +223,9 @@ await mkdir(new URL("cover/", ART), { recursive: true });
 
 const scene = new Uint8Array(CROP.w * CROP.h * 4);
 for (let y = 0; y < CROP.h; y++) scene.set(image.data.subarray(((y + CROP.y) * AW + CROP.x) * 4, ((y + CROP.y) * AW + CROP.x + CROP.w) * 4), y * CROP.w * 4);
+// The ground around the building is not part of the picture: it is left clear, and the mod's own background shows
+// there, all the way to the edges of the window.
+for (let y = 0; y < CROP.h; y++) for (let x = 0; x < CROP.w; x++) if (depth[(y + CROP.y) * AW + x + CROP.x] <= -1e8) scene.fill(0, (y * CROP.w + x) * 4, (y * CROP.w + x) * 4 + 4);
 await writeFile(new URL("scene.png", ART), encodePng(CROP.w * OUT_SCALE, CROP.h * OUT_SCALE, enlarge(CROP.w, CROP.h, scene, OUT_SCALE)));
 
 const sheets = [];
