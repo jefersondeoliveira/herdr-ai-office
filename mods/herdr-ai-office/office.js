@@ -3,23 +3,16 @@
 
 export const STATUS = { working: "trabalhando", blocked: "esperando você", done: "terminou", idle: "ocioso", unknown: "sem estado" };
 
-/** The role comes from the names the person gave (space, tab, pane): who reviews, who tests, and the rest codes. */
-export function roleOf(agent) {
-  const names = `${agent.space_name ?? ""} ${agent.tab_name ?? ""} ${agent.pane_name ?? ""}`.toLowerCase();
-  if (/review|revis/.test(names)) return "review";
-  if (/\blab\b|test|\bqa\b/.test(names)) return "test";
-  return "dev";
-}
-
 /**
- * Who works, or waits for the person, stays in the room of the role: a computer of the development, a computer of
- * the test room, a chair of the meeting room. Who finished goes to the meeting room to say so, and stays there until
- * the person looks (Herdr then calls it idle). Who is idle rests: lounge, kitchen, games room.
+ * Who works, or waits for the person, is at a computer: the development's first, then the test room's (the two are
+ * one development). Who finished goes to the meeting room to say so, and stays there until the person looks (Herdr
+ * then calls it idle). Who is idle rests: lounge, kitchen, games room.
  */
-export const roomOf = (agent) => (agent.status === "working" || agent.status === "blocked" ? roleOf(agent) : agent.status === "done" ? "review" : "idle");
+export const roomOf = (agent) => (agent.status === "working" || agent.status === "blocked" ? "dev" : agent.status === "done" ? "review" : "idle");
 
 /** A full room sends its people to the next one of this list. */
-const OVERFLOW = { dev: ["dev", "test", "review", "idle"], test: ["test", "dev", "review", "idle"], review: ["review", "dev", "test", "idle"], idle: ["idle", "review", "test", "dev"] };
+// Nobody at work is sent to the meeting room: with every computer taken, one waits in a place of rest.
+const OVERFLOW = { dev: ["dev", "test", "idle"], review: ["review", "idle", "test", "dev"], idle: ["idle", "review", "test", "dev"] };
 
 /** The name over the head: the pane's, else the space's; with the tab when two agents would have the same name. */
 export function names(agents) {
@@ -66,12 +59,32 @@ export function assign(agents, labels, seats, looks, capacity, figures) {
   }
 }
 
-/** The second line of the bubble: the terminal's title while working, the place while resting, else the status. */
-export function doing(agent, seat) {
-  if (agent.status === "working") { const title = cleanTitle(agent.title); if (title) return short(title, 34); }
-  if (agent.status === "idle" && seat?.label) return seat.label;
+/**
+ * What an agent is doing, read from its terminal's screen: the last thing it said or did (a line that starts with
+ * the agent's bullet) and, once it stopped, the recap it wrote when there is one. Null when the screen shows neither.
+ */
+export function gist(text, working) {
+  const lines = (text ?? "").split("\n");
+  let said = null, recap = null;
+  for (const line of lines) {
+    const m = /^[●⏺]\s+(.+)/u.exec(line);
+    if (m && !/^How is Claude doing/.test(m[1])) said = m[1].trim();
+    const r = /^※\s*recap:\s*(.+)/u.exec(line);
+    if (r) recap = r[1].trim();
+  }
+  return (working ? said : recap ?? said) || null;
+}
+
+/**
+ * The second line of the bubble. At work: what the agent is doing (`said`, from its screen), else the terminal's
+ * title when it is not the name again. Finished: what it did. Resting: the place. Waiting for the person: that.
+ */
+export function doing(agent, seat, name = "", said = null) {
+  const same = (s) => s.toLowerCase() === name.toLowerCase();
   if (agent.status === "blocked") return "❗ esperando você";
-  if (agent.status === "done") return "✅ terminou";
+  if (agent.status === "done") return `✅ ${said ?? "terminou"}`;
+  if (agent.status === "working") { const title = cleanTitle(agent.title); return said ?? (title && !same(title) ? title : STATUS.working); }
+  if (agent.status === "idle") return seat?.label ?? STATUS.idle;
   return STATUS[agent.status] ?? STATUS.unknown;
 }
 

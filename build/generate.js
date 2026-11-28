@@ -82,6 +82,10 @@ globalThis.ImageData = class { constructor(w, h) { this.width = w; this.height =
   const own = "const OX=592,OY=180,EXX=36.2,EXY=7.6,EYX=-19.7,EYY=31.3,EZ=40;";
   if (!source.includes(own)) throw new Error("office-scene.js changed its projection line");
   if (VIEWS[VIEW]) source = source.replace(own, VIEWS[VIEW]);
+  // The lab's call center has a payphone ("orelhão") in the test room. Here that room is one more of development.
+  const phone = "for(const p of PHONES)orelhao(p[0]);";
+  if (!source.includes(phone)) throw new Error("office-scene.js changed its payphone line");
+  source = source.replace(phone, "");
   new Function(source)();
 }
 const { AW, AH, S, EZ, DA, DB, proj, depth, image, blocks, devDesks, testDesks, callDesks, attendantDesk } = globalThis.SCENE;
@@ -100,8 +104,8 @@ const deskSeat = (d) => P(d[0] + 0.05, d[1] - 1.2, "down", 0.4, "desk");
 const MEETING = [P(22.6, 6.5, "down"), P(24.4, 6.5, "down"), P(22.3, 9.15, "up"), P(24.1, 9.15, "up"), P(20.8, 6.5, "down"), P(26.2, 6.5, "down"), P(20.5, 9.15, "up"), P(25.9, 9.15, "up"), P(19.15, 7.8, "right"), P(27.85, 7.8, "left")]
   .map((s) => ({ ...s, sit: 0.38, front: 0.3, act: "read" }));
 const SOFA_L = P(11.6, -2.5, "down", 0.4, "read", 0.5), SOFA_R = P(13.1, -2.5, "down", 0.4, "read", 0.5), CHAIR_W = P(10.4, -0.45, "right", 0.4, "read", 0.5), CHAIR_E = P(14.9, -0.35, "left", 0.4, "read", 0.5);
-const WATER = P(21.6, -1.85, "up"), VENDING = P(19.85, -1.85, "up"), COFFEE = P(24.4, -1.85, "up"), ARCADE = P(1.85, 14.35, "up");
-const POOL = [P(4.7, 15.2, "right"), P(10.05, 15.2, "left"), P(7.3, 13.35, "down"), P(7.3, 17.05, "up")];
+const WATER = P(21.6, -1.85, "up", 0, "water"), VENDING = P(19.85, -1.85, "up", 0, "vending"), COFFEE = P(24.4, -1.85, "up", 0, "coffee"), ARCADE = P(1.85, 14.35, "up", 0, "arcade");
+const POOL = [P(4.7, 15.2, "right", 0, "pool"), P(10.05, 15.2, "left", 0, "pool"), P(7.3, 13.35, "down", 0, "pool"), P(7.3, 17.05, "up", 0, "pool")];
 const says = (place, label) => ({ ...place, label });
 const ROOMS = {
   dev: devDesks.map(deskSeat),
@@ -236,7 +240,7 @@ for (const [room, places] of Object.entries(ROOMS)) {
       // Who sits has a second frame: the hands on the keyboard, the page of the book.
       if (place.sit) { await writeFile(new URL(`people/${room}${i}-c${c}b.png`, ART), encodePng(BOX.w * OUT_SCALE, BOX.h * OUT_SCALE, enlarge(BOX.w, BOX.h, person(sheet, place, 1).out, OUT_SCALE))); files++; }
     }
-    seats[room].push({ id: `${room}${i}`, ...shape.box, hx: shape.head.x, hy: shape.head.y, d: +(DA * place.x + DB * place.y).toFixed(3), cell: access(place.x, place.y), ...(place.sit ? { sit: 1 } : {}), ...(place.label ? { label: place.label } : {}) });
+    seats[room].push({ id: `${room}${i}`, ...shape.box, hx: shape.head.x, hy: shape.head.y, d: +(DA * place.x + DB * place.y).toFixed(3), cell: access(place.x, place.y), ...(place.sit ? { sit: 1 } : {}), ...(place.act && !place.sit ? { act: place.act } : {}), ...(place.label ? { label: place.label } : {}) });
   }
 }
 let walks = 0, covers = 0;
@@ -254,14 +258,29 @@ for (let cell = 0; cell < free.length; cell++) {
 const o = proj(0, 0, 0), ux = proj(1, 0, 0), uy = proj(0, 1, 0);
 const grid = { g: G, x0: GX0, y0: GY0, cols: GCOLS, rows: GROWS, door: access(ENTRANCE.x, ENTRANCE.y), free: [...free].join(""),
   ox: o[0] - CROP.x, oy: o[1] - CROP.y, xx: ux[0] - o[0], xy: ux[1] - o[1], yx: uy[0] - o[0], yy: uy[1] - o[1], da: DA, db: DB };
-const tag = (text, X, Y, Z) => { const [x, y] = proj(X, Y, Z); return { text, x: Math.round(x - CROP.x), y: Math.round(y - CROP.y) }; };
-const labels = [tag("Desenvolvimento", 0.3, 0, 2.75), tag("Lounge", 7.4, -3.4, 2.75), tag("Copa", 19, -3.4, 2.75), tag("Sala de reunião", 17.2, 3.3, 1.8), tag("Sala de jogos", -0.6, 11.4, 2.05), tag("Sala de testes", 17.2, 12.8, 1.8)];
+// ---- The things that answer whoever uses them (the lab page's): the arcade's screen, the pool's balls, the water's
+// bubbles, the coffee's steam, the snack machine's lights. The mod draws them as little squares that blink and move;
+// here, only where each one is in the picture. ----
+const at = (X, Y, Z) => { const [x, y] = proj(X, Y, Z); return [Math.round(x - CROP.x), Math.round(y - CROP.y)]; };
+const ARCADE_COLORS = ["#f4f8ff", "#f0c030", "#e04a3a", "#3fc0e0", "#4ade80"], SNACKS = ["#d94a3a", "#3fae6a", "#f0c030", "#3f8fe0", "#e07ab0", "#f08a2a"];
+const face = (u, w) => at(19.1 + u * 1.5, -2.45, w * 1.75);      // a point of the snack machine's front
+const snack = (iu, iw) => { const [x0, y1] = face(0.08 + (iu + 0.2) * 0.58 / 3, 0.3 + (iw + 0.12) * 0.62 / 3), [x1, y0] = face(0.08 + (iu + 0.8) * 0.58 / 3, 0.3 + (iw + 0.8) * 0.62 / 3); return [x0, y0, Math.max(2, x1 - x0), Math.max(2, y1 - y0), SNACKS[(iu * 3 + iw * 5) % SNACKS.length]]; };
+const TABLE = { x0: 5.2, y0: 13.9, x1: 9.5, y1: 16.5, edge: 0.42, z: 0.8 };
+// Each ball: where it rests, where it rolls to while someone plays, and its colour.
+const BALLS = [[8.3, 15.2, 6.7, 15.2, "#f4f4ee"], [6.5, 15.2, 5.9, 14.5, "#f0c030"], [6.25, 15.05, 7.6, 14.5, "#d9342a"], [6.25, 15.35, 7.9, 15.95, "#f09a2a"], [6.0, 14.9, 6.0, 14.9, "#2f4fb0"], [6.0, 15.5, 5.8, 15.9, "#1c1c20"]];
+const items = {
+  arcade: Array.from({ length: 12 }, (_, k) => [...at(1.2 + (0.16 + 0.68 * (((k * 37) % 100) / 100)) * 1.3, 13.45, 1.12 + 0.66 * (((k * 61) % 100) / 100)), ARCADE_COLORS[k % 5]]),
+  water: at(21.6, -2.78, 1.2), coffee: at(24.4, -2.9, 1.0),
+  vending: { snacks: [0, 1, 2].flatMap((iu) => [0, 1, 2].map((iw) => snack(iu, iw))), tray: (() => { const [x0, y1] = face(0.08, 0.08), [x1, y0] = face(0.66, 0.22); return [x0, y0, x1 - x0, Math.max(2, y1 - y0)]; })() },
+  pool: BALLS.map(([x, y, tx, ty, color]) => [...at(x, y, TABLE.z), ...at(tx, ty, TABLE.z), color]),
+};
 await writeFile(new URL(`scene-${VIEW}.js`, MOD), `// Generated by build/generate.js: do not edit. Sizes and places are in the scene's own pixels (the picture is ${CROP.w} x ${CROP.h}).
 export const SCENE = ${JSON.stringify({ w: CROP.w, h: CROP.h, figures: CHARS, box: BOX, cover: { w: COVER.w, h: COVER.h } })};
 /** Each seat: the box of its figure's image (x, y, w, h), the top of the head (hx, hy), how near the viewer it is (d),
  *  the cell of the floor one walks to (cell), and whether one sits there (then the figure has a second frame). */
 export const SEATS = ${JSON.stringify(seats, null, 1).replace(/\n\s+(?="|\})/g, " ").replace(/\{ /g, "{ ")};
-export const LABELS = ${JSON.stringify(labels)};
+/** The things that move while someone uses them: where their lights, balls and bubbles are. */
+export const ITEMS = ${JSON.stringify(items)};
 /** The floor in cells of \`g\`: which are free (a digit each, row by row), the door's cell, and where a point of the
  *  floor is in the picture: x = ox + X * xx + Y * yx, y = oy + X * xy + Y * yy; how near the viewer: X * da + Y * db. */
 export const GRID = ${JSON.stringify(grid)};

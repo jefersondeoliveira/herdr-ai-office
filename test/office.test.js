@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { advance, assign, cleanTitle, doing, fit, floor, head, names, roleOf, roomOf, route, spot, tail, wander } from "../mods/herdr-ai-office/office.js";
+import { advance, assign, cleanTitle, doing, fit, floor, gist, head, names, roomOf, route, spot, tail, wander } from "../mods/herdr-ai-office/office.js";
 import { VIEWS, VIEW_NAMES } from "../mods/herdr-ai-office/scene.js";
 
-const { COVERS, GRID, LABELS, SCENE, SEATS } = VIEWS.angle;
+const { COVERS, GRID, SCENE, SEATS } = VIEWS.angle;
 
 const agent = (address, space, status = "working", extra = {}) =>
   ({ address, status, space_name: space, tab_name: "1", pane_name: null, title: "", ...extra });
@@ -10,26 +10,14 @@ const CAPACITY = Object.fromEntries(Object.entries(SEATS).map(([room, seats]) =>
 const seat = (agents, seats = new Map(), looks = new Map(), capacity = CAPACITY) => { assign(agents, names(agents), seats, looks, capacity, SCENE.figures); return { seats, looks }; };
 
 describe("the office rules", () => {
-  test("the role comes from the names: review, test, and the rest codes", () => {
-    expect(roleOf(agent("t1", "reviewer"))).toBe("review");
-    expect(roleOf(agent("t2", "revisão"))).toBe("review");
-    expect(roleOf(agent("t3", "lab"))).toBe("test");
-    expect(roleOf(agent("t4", "QA"))).toBe("test");
-    expect(roleOf(agent("t5", "builder A"))).toBe("dev");
-    expect(roleOf(agent("t6", "planner"))).toBe("dev");
-    // "lab" inside another word is not the lab
-    expect(roleOf(agent("t7", "colaboracao"))).toBe("dev");
-    expect(roleOf(agent("t8", "workspace", "working", { pane_name: "review do PR" }))).toBe("review");
-  });
-
-  test("who works or waits for the person stays in the role's room; who finished goes to the meeting room; the idle rest", () => {
-    expect(roomOf(agent("t1", "reviewer", "working"))).toBe("review");
-    expect(roomOf(agent("t1", "reviewer", "blocked"))).toBe("review");
-    expect(roomOf(agent("t1", "reviewer", "done"))).toBe("review");
-    expect(roomOf(agent("t2", "builder A", "done"))).toBe("review");
-    expect(roomOf(agent("t2", "builder A", "working"))).toBe("dev");
-    expect(roomOf(agent("t1", "reviewer", "idle"))).toBe("idle");
-    expect(roomOf(agent("t1", "reviewer", "unknown"))).toBe("idle");
+  test("who works or waits for the person is at a computer, whatever the name; who finished goes to the meeting room; the idle rest", () => {
+    for (const name of ["reviewer", "lab", "builder A"]) {
+      expect(roomOf(agent("t1", name, "working"))).toBe("dev");
+      expect(roomOf(agent("t1", name, "blocked"))).toBe("dev");
+      expect(roomOf(agent("t1", name, "done"))).toBe("review");
+      expect(roomOf(agent("t1", name, "idle"))).toBe("idle");
+      expect(roomOf(agent("t1", name, "unknown"))).toBe("idle");
+    }
   });
 
   test("two agents with the same name get the tab in the name", () => {
@@ -56,13 +44,15 @@ describe("the office rules", () => {
     expect(seats.get("t2")).toMatchObject({ room: "dev", index: 1 });
   });
 
-  test("a full room sends its people to the next one, and nobody shares a seat while there is one free", () => {
-    const all = Array.from({ length: 30 }, (_, i) => agent(`t${i}`, `s${i}`));
+  test("the computers of the development fill first, then the test room's; with all taken one waits resting, never in the meeting room", () => {
+    const all = Array.from({ length: 20 }, (_, i) => agent(`t${i}`, `s${i}`));
     const { seats } = seat(all);
     const where = [...seats.values()].map((s) => `${s.room}${s.index}`);
-    expect(new Set(where).size).toBe(30);
-    expect(where.filter((w) => w.startsWith("dev")).length).toBe(CAPACITY.dev);
+    expect(new Set(where).size).toBe(20);
+    expect(where.slice(0, CAPACITY.dev).every((w) => w.startsWith("dev"))).toBe(true);
     expect(where.filter((w) => w.startsWith("test")).length).toBe(CAPACITY.test);
+    expect(where.filter((w) => w.startsWith("idle")).length).toBe(20 - CAPACITY.dev - CAPACITY.test);
+    expect(where.some((w) => w.startsWith("review"))).toBe(false);
     for (const s of seats.values()) expect(SEATS[s.room][s.index]).toBeDefined();
   });
 
@@ -80,14 +70,26 @@ describe("the office rules", () => {
     expect(new Set(looks.values()).size).toBe(SCENE.figures);
   });
 
-  test("the bubble says the title while working, the place while idle, else the status", () => {
-    expect(doing(agent("t1", "a", "working", { title: "✳ Revisar o PR 512" }), {})).toBe("Revisar o PR 512");
-    expect(doing(agent("t1", "a", "working"), {})).toBe("trabalhando");
-    expect(doing(agent("t1", "a", "blocked", { title: "✳ algo" }), {})).toBe("❗ esperando você");
-    expect(doing(agent("t1", "a", "done"), SEATS.review[0])).toBe("✅ terminou");
-    expect(doing(agent("t1", "a", "blocked"), SEATS.dev[0])).toBe("❗ esperando você");
-    expect(doing(agent("t1", "a", "idle"), SEATS.idle[0])).toBe(SEATS.idle[0].label);
-    expect(doing(agent("t1", "a", "idle"), SEATS.dev[0])).toBe("ocioso");
+  test("the bubble's second line: what the agent does at work, what it did when done, the place while idle", () => {
+    expect(doing(agent("t1", "a", "working", { title: "✳ Revisar o PR 512" }), {}, "a")).toBe("Revisar o PR 512");
+    expect(doing(agent("t1", "a", "working", { title: "✳ Revisar o PR 512" }), {}, "a", "Bash(bun test)")).toBe("Bash(bun test)");
+    // the title that only repeats the name says nothing
+    expect(doing(agent("t1", "builder A", "working", { title: "✳ Builder A" }), {}, "builder A")).toBe("trabalhando");
+    expect(doing(agent("t1", "a", "working"), {}, "a")).toBe("trabalhando");
+    expect(doing(agent("t1", "a", "blocked", { title: "✳ algo" }), {}, "a", "algo dito")).toBe("❗ esperando você");
+    expect(doing(agent("t1", "a", "done"), SEATS.review[0], "a")).toBe("✅ terminou");
+    expect(doing(agent("t1", "a", "done"), SEATS.review[0], "a", "Subi o PR")).toBe("✅ Subi o PR");
+    expect(doing(agent("t1", "a", "idle"), SEATS.idle[0], "a", "Subi o PR")).toBe(SEATS.idle[0].label);
+    expect(doing(agent("t1", "a", "idle"), SEATS.dev[0], "a")).toBe("ocioso");
+  });
+
+  test("what the agent is doing is read from its screen: the last thing it said, or its recap once it stopped", () => {
+    const screen = ["● Li o card.", "  detalhe", "● Bash(bun test)", "  ⎿  ok", "✶ Simmering… (7m)", "● How is Claude doing this session? (optional)", "※ recap: Estou levando o PR à dev.", "❯ ", "  ● main"].join("\n");
+    expect(gist(screen, true)).toBe("Bash(bun test)");
+    expect(gist(screen, false)).toBe("Estou levando o PR à dev.");
+    expect(gist("● Só isso", false)).toBe("Só isso");
+    expect(gist("$ ls\nfoo", true)).toBe(null);
+    expect(gist(null, true)).toBe(null);
   });
 
   test("the title loses the status glyph the agent puts before it", () => {
@@ -116,7 +118,7 @@ describe("the generated art", () => {
   });
 
   test.each(Object.keys(VIEWS))("%s: every seat is inside the picture and has an image for every figure", async (view) => {
-    const { SCENE, SEATS, LABELS } = VIEWS[view];
+    const { SCENE, SEATS, ITEMS } = VIEWS[view];
     const art = new URL(`../mods/herdr-ai-office/art/${view}/`, import.meta.url);
     expect(await Bun.file(new URL("scene.png", art)).exists()).toBe(true);
     for (const seats of Object.values(SEATS)) for (const s of seats) {
@@ -127,7 +129,9 @@ describe("the generated art", () => {
         if (s.sit) expect(await Bun.file(new URL(`people/${s.id}-c${c}b.png`, art)).exists(), `${s.id}-c${c}b`).toBe(true);
       }
     }
-    for (const l of LABELS) { expect(l.x).toBeGreaterThan(0); expect(l.x).toBeLessThan(SCENE.w); }
+    const inside = ([x, y]) => { expect(x).toBeGreaterThan(0); expect(x).toBeLessThan(SCENE.w); expect(y).toBeGreaterThan(0); expect(y).toBeLessThan(SCENE.h); };
+    [...ITEMS.arcade, ITEMS.water, ITEMS.coffee, ...ITEMS.vending.snacks, ITEMS.vending.tray, ...ITEMS.pool].forEach(inside);
+    for (const act of ["arcade", "water", "coffee", "vending", "pool"]) expect(SEATS.idle.some((s) => s.act === act), act).toBe(true);
   });
 
   test("every resting place says what the person does there", () => {

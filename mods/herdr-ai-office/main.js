@@ -13,12 +13,12 @@
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
 import { agents, theme, run, settings, hc, checking, props, shared, setShared, openOverlay, closeOverlay, window as appWindow } from "herdr";
-import { STATUS, names, assign, doing, fit, short, floor, head, advance, wander, spot, tail } from "./office.js";
+import { STATUS, names, assign, doing, gist, fit, short, floor, head, advance, wander, spot, tail } from "./office.js";
 import { VIEWS, VIEW_NAMES } from "./scene.js";
 
 // The folder of this mod under ~/.config/herdr-app. Renamed the folder? Rename it here too.
 const MOD = "herdr-ai-office", ART = `mods/${MOD}/art`;
-const BUBBLE_W = 140, BUBBLE_H = 34, HEADER = 30, LINE = 14;
+const BUBBLE_W = 168, BUBBLE_H = 46, HEADER = 30, LINE = 14;
 // The scene is a night picture of its own: its colours do not follow the theme.
 const NIGHT = "#0d1424", TAG = "#0a0c14", TAG_TEXT = "#e8e6df";
 // The office has two views, the angled one and the one from above (scene.js). The rooms, the seats and the floor's
@@ -29,7 +29,8 @@ const FREE = floor(GRID), BOX = SCENE.box;
 // The walk: a step every STEP ms, and Herdr slides the figure from one cell to the next by itself. Every WANDER
 // steps each idle one has a small chance of going somewhere else (about once a minute each). With the chat open,
 // the terminal is read again every READ steps.
-const STEP = 220, MOVE = { duration: STEP, easing: "linear" }, WANDER = 23, CHANCE = 0.08, READ = 14;
+// Every GIST steps the screen of one agent, each in turn, is read for the line of its bubble.
+const STEP = 220, MOVE = { duration: STEP, easing: "linear" }, WANDER = 23, CHANCE = 0.08, READ = 14, GIST = 9;
 const WALK = [0, 1, 2, 1];
 
 export default class Office extends View {
@@ -43,6 +44,8 @@ export default class Office extends View {
     this.first = true;
     this.size = null;
     this.ticks = 0;
+    this.said = new Map();  // address -> what its screen says it is doing
+    this.turn = 0;
     this.open = null;       // the address of the agent whose chat is open
     this.screen = null;     // what its terminal shows
     this.note = "";
@@ -58,7 +61,22 @@ export default class Office extends View {
     let changed = advance(this.moves, GRID);
     if (this.ticks % WANDER === 0 && wander(agents(), this.seats, this.moves, CAPACITY.idle, CHANCE)) changed = true;
     if (this.open && this.ticks % READ === 0) this.read(cx);
+    if (this.ticks % GIST === 0) this.listen(cx);
     if (changed) cx.notify();
+  }
+
+  /** Reads one agent's screen, each in turn, for what it is doing (the bubble's second line). */
+  listen(cx) {
+    const all = agents(); if (all.length === 0 || this.listening) return;
+    for (const id of [...this.said.keys()]) if (!all.some((a) => a.address === id)) this.said.delete(id);
+    const a = all[this.turn++ % all.length];
+    this.listening = true;
+    cx.spawn(async (cx) => {
+      let said = null;
+      try { const r = await hc(["read", a.address, "--json"]); if (r.code === 0) said = gist(JSON.parse(r.stdout).text, a.status === "working"); } catch { /* no screen to read: the bubble says the status */ }
+      this.listening = false;
+      if ((this.said.get(a.address) ?? null) !== said) { this.said.set(a.address, said); cx.notify(); }
+    });
   }
 
   // ---- The chat ----
@@ -158,8 +176,7 @@ export default class Office extends View {
 
     const scene = div().relative().flex_none().w(f.w).h(f.h)
       .child(image(`${V.art}/scene.png`).absolute().top(0).left(0).w(f.w).h(f.h))
-      .children(V.LABELS.map((l) => div().absolute().left(px(l.x)).top(px(l.y)).px(5).rounded(4).bg(TAG).opacity(0.85)
-        .text_size(10).font_semibold().text_color(TAG_TEXT).child(l.text)))
+      .children(this.things(V.ITEMS, new Set(people.filter((p) => !p.m && p.seat.act).map((p) => p.seat.act)), f))
       .children(people.flatMap((p) => this.person(p, V, f, px)))
       .children(people.map((p) => this.bubble(p, labels.get(p.a.address), f, t)));
 
@@ -169,6 +186,33 @@ export default class Office extends View {
       .child(h_flex().flex_1().min_h(0).items_start()
         .child(h_flex().flex_1().min_w(0).justify_center().child(scene))
         .when(Boolean(chat), (el) => el.child(this.chat(chat, labels.get(chat.address), panel, size.height - HEADER, t))));
+  }
+
+  /**
+   * The things that answer whoever uses them, as the lab's page does it: the arcade's screen plays, the pool's balls
+   * roll, the water bubbles, the coffee steams, the snack machine's lights run. Little squares that Herdr blinks and
+   * moves by itself; with nobody there, only the balls, at rest.
+   */
+  things(items, used, f) {
+    const k = f.k, dot = (x, y, w, h, color) => div().absolute().left(x * k).top(y * k).w(Math.max(1, w * k)).h(Math.max(1, h * k)).bg(color);
+    const out = [];
+    if (used.has("arcade")) items.arcade.forEach(([x, y, color], i) => out.push(dot(x, y, 2, 2, color).loop("opacity", { from: 0, to: 1, period: 260 + ((i * 97) % 520) })));
+    if (used.has("water")) { const [x, y] = items.water; [0, 1, 2].forEach((i) => out.push(dot(x - 3 + i * 2, y - 4, 2, 2, "#d6ecff").loop("top", { from: (y - 4) * k, to: (y - 15) * k, period: 900 + i * 380, easing: "linear" }).loop("opacity", { from: 1, to: 0, period: 900 + i * 380 }))); }
+    if (used.has("coffee")) {
+      const [x, y] = items.coffee;
+      out.push(dot(x - 4, y - 6, 6, 5, "#2a2228"), dot(x - 3, y - 5, 4, 1, "#6b4a3a"));
+      [0, 1].forEach((i) => out.push(dot(x - 2 + i * 2, y - 9, 1, 2, "#e8e8e8").loop("top", { from: (y - 9) * k, to: (y - 19) * k, period: 1300 + i * 500, easing: "linear" }).loop("opacity", { from: 0.9, to: 0, period: 1300 + i * 500 })));
+    }
+    if (used.has("vending")) {
+      items.vending.snacks.forEach(([x, y, w, h], i) => out.push(dot(x, y, w, h, "#ffffff").loop("opacity", { from: 0, to: 0.75, period: 500 + ((i * 211) % 900) })));
+      const [x, y, w, h] = items.vending.tray; out.push(dot(x, y, w, h, "#ffd75a").loop("opacity", { from: 0, to: 0.9, period: 2400 }));
+    }
+    const play = used.has("pool");
+    items.pool.forEach(([x, y, tx, ty, color], i) => {
+      const ball = div().absolute().left((x - 3) * k).top((y - 6) * k).w(6 * k).h(6 * k).rounded(3 * k).bg(color).border(1).border_color("#3a3a3a");
+      out.push(play && (tx !== x || ty !== y) ? ball.loop("left", { from: (x - 3) * k, to: (tx - 3) * k, period: 2600 + i * 700 }).loop("top", { from: (y - 6) * k, to: (ty - 6) * k, period: 2600 + i * 700 }) : ball);
+    });
+    return out;
   }
 
   /** One person: the figure, and for who walks the covers of the cells it goes through. */
@@ -200,8 +244,9 @@ export default class Office extends View {
         .when(blocked, (el) => el.loop("opacity", { from: 0.55, to: 1, period: 900 }))
         .child(h_flex().gap(4).items_center()
           .child(div().w(6).h(6).rounded(3).flex_none().bg(blocked ? NIGHT : color))
-          .child(div().font_semibold().text_color(blocked ? NIGHT : t.foreground).truncate().child(short(name, 22))))
-        .child(div().text_color(blocked ? NIGHT : t.muted).truncate().child(m ? "🚶 a caminho" : doing(a, seat))));
+          .child(div().font_semibold().text_color(blocked ? NIGHT : t.foreground).truncate().child(short(name, 26))))
+        // Up to two lines: what the agent is doing is a sentence.
+        .child(div().max_h(24).overflow_hidden().line_height("12px").text_color(blocked ? NIGHT : t.muted).child(short(m && a.status === "idle" ? "🚶 passeando" : doing(a, seat, name, this.said.get(a.address) ?? null), 64))));
   }
 
   /** The chat with one agent: its terminal's last lines, the box, and the ways to its real terminal. */

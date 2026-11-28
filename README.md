@@ -59,23 +59,24 @@ O escritório inteiro numa cena só: Desenvolvimento, Lounge, Copa, Sala de reun
 
 **Duas vistas**, trocadas pelos botões "vista" no topo, à direita: **em ângulo** (a do lab) e **de cima** (a planta em 2D). É o mesmo escritório, com as mesmas pessoas nos mesmos lugares. O Herdr guarda a escolha.
 
-- Cada agente é uma pessoa, com um balão sobre a cabeça: o nome e o que está fazendo.
+- Cada agente é uma pessoa, com um balão sobre a cabeça.
 - No topo, a contagem por estado.
 
-| Estado do agente | Onde a pessoa fica | Balão |
+| Estado do agente | Onde a pessoa fica | Segunda linha do balão |
 |---|---|---|
-| trabalhando | num computador da sala do papel, digitando | o título do terminal |
-| esperando você | no lugar de trabalho | "❗ esperando você", na cor de alerta, piscando e pulando |
-| terminou | vai à sala de reunião avisar | "✅ terminou" |
+| trabalhando | num computador, digitando | o que ele está fazendo |
+| esperando você | no computador | "❗ esperando você", na cor de alerta, piscando e pulando |
+| terminou | vai à sala de reunião avisar | "✅" e o resumo do que fez |
 | ocioso | descansando | o lugar: no sofá, na sinuca, fazendo um café… |
 
 "Terminou" é o estado do Herdr para quem acabou sem você ver. Quando você olha o agente, o Herdr passa a chamá-lo de ocioso, e a pessoa sai da reunião para descansar.
 
-**O papel** sai do nome que você deu ao espaço, à aba ou ao pane:
+**O balão** tem duas partes:
 
-- com `review` ou `revis`: Sala de reunião;
-- com `lab`, `test` ou `qa`: Sala de testes;
-- qualquer outro nome: Desenvolvimento.
+- **Título:** o nome que você deu ao pane ou, sem ele, o do espaço.
+- **Descrição:** sai da tela do terminal do agente. Trabalhando, é a última coisa que ele disse ou fez (a última linha que começa com `●`). Parado, é o resumo que ele mesmo escreve (a linha `※ recap:`) ou, sem resumo, a última fala. Isso segue o formato do Claude Code. Para outro agente, ou sem nada disso na tela, a descrição cai no título do terminal ou no estado.
+
+**Computadores:** quem trabalha senta no Desenvolvimento. Com as 9 mesas ocupadas, vai para as 6 da Sala de testes, que conta como mais desenvolvimento. Ninguém trabalha na sala de reunião: com todos os computadores ocupados, a pessoa espera num lugar de descanso.
 
 **Descansar** é ir para o lounge, a copa ou a sala de jogos.
 
@@ -83,7 +84,9 @@ O escritório inteiro numa cena só: Desenvolvimento, Lounge, Copa, Sala de reun
 
 **Atenção:** além do balão, o contador "esperando você" do topo pisca enquanto houver alguém esperando.
 
-**Lugares:** 9 mesas no desenvolvimento, 6 na sala de testes, 10 cadeiras na reunião e 12 lugares de descanso. Sala cheia manda a pessoa para a sala seguinte. Há 6 figuras: do sétimo agente em diante, elas se repetem.
+**As coisas respondem**, como na página do lab: com alguém no fliperama, a tela joga; na sinuca, as bolas rolam; a água borbulha, o café solta vapor e a máquina de lanches acende. É uma versão simples: luzes que piscam e bolas que vão e voltam.
+
+**Lugares:** 15 computadores, 10 cadeiras na reunião e 12 lugares de descanso. Há 6 figuras: do sétimo agente em diante, elas se repetem.
 
 ### Conversar com um agente
 
@@ -99,12 +102,13 @@ Agente que está **esperando você** tem uma pergunta aberta no terminal. O chat
 
 ### O que ficou de fora, em relação à página do lab
 
-O jogo de sinuca, o fliperama aceso, arrastar as pessoas com o mouse, o quadro do Linear e o call center.
+A partida de sinuca de verdade (com taco e tacada), arrastar as pessoas com o mouse, o quadro do Linear e o call center. Os nomes das salas também não aparecem.
 
 ## O que o mod acessa
 
 - A lista de agentes do próprio Herdr (`agents()`).
-- Com o chat aberto, o `hc` do Herdr (herdr-core), só para o agente clicado: `hc read` para ler a tela do terminal e `hc send` para entregar o que você escreveu.
+- A tela do terminal de cada agente, pelo `hc read` do Herdr (herdr-core): um agente a cada 2 segundos, em rodízio, com a janela visível. Dela sai só a linha da descrição do balão.
+- Com o chat aberto, o agente clicado: `hc read` para mostrar a tela e `hc send` para entregar o que você escreveu.
 
 Não usa rede e não lê arquivo fora da pasta dele. Quem instala o mod pode mandar texto aos próprios agentes por ele: é o mesmo que digitar no terminal.
 
