@@ -20,11 +20,11 @@ There are two views of the same office, with the same people in the same places:
 **Per agent status:**
 
 - `working`: the person goes to a computer in Development. With its 9 desks taken, to the 6 of the Test room. With all 15 taken, they wait in a place of rest. Seated, they type: a second frame of the figure fades in and out over the first, every 640 ms. The bubble shows what the agent is doing.
-- `blocked`: stays at the computer. The whole bubble takes the theme's `blocked` colour, with dark text, says "❗ waiting for you", blinks (opacity 0.55 to 1, every 900 ms) and hops 5 px (every 700 ms). The "waiting for you" count in the bar blinks too.
+- `blocked`: stays at the computer. The whole bubble takes the theme's `blocked` colour, with dark text, says "❗" and what the agent wants (or "❗ waiting for you"), blinks (opacity 0.55 to 1, every 900 ms) and hops 5 px (every 700 ms). The "waiting for you" count in the bar blinks too.
 - `done`: the person walks to a chair of the Meeting room. The bubble says "✅" and a summary of what it did, or "✅ done".
 - `idle` (and unknown status): the person goes to one of the 12 places of rest. The bubble says the place: "🛋️ on the sofa", "🛋️ in the armchair", "💧 getting water", "🍫 at the vending machine", "☕ making coffee", "🕹️ at the arcade", "🎱 playing pool".
 
-**The bubble.** The name is the pane's or, without one, the space's. Two agents with the same name get " · tab" added. The description comes from the terminal's screen: while working, the last line that starts with `●` or `⏺`; once stopped, the `※ recap:` line or, without one, the last `●` line. With none of that, it falls back to the terminal's title (unless it only repeats the name) or the status.
+**The bubble.** The name is the pane's or, without one, the space's. Two agents with the same name get " · tab" added. The description comes from the terminal's screen: while working, the last line that starts with `●` or `⏺`; once stopped, the `※ recap:` line or, without one, the last `●` line. While blocked: the `msg` of the agent's report in `terminals()` (as in "approve Write: notes.txt"), with each file path cut to the file's name; without one, the last line ending in "?" right above the numbered choices at the end of the screen; with neither, "waiting for you". An agent that just got blocked is read before the others. With none of that, it falls back to the terminal's title (unless it only repeats the name) or the status.
 
 **Walking.** When the status changes, the person walks to the new place, around walls and furniture. Whoever has work moves 3 cells a step, the idle 1. A step lasts 220 ms. A new agent comes in by the door. Whoever is already there when the mod opens starts seated. About once a minute, each idle one gets up and goes to another free place of rest; on the way the bubble says "🚶 strolling". Whoever passes behind a piece of furniture or a wall is hidden by it.
 
@@ -48,7 +48,7 @@ One mod, `mods/herdr-ai-office/`, with no layout of its own and no `props`:
 - `scene.js`: the list of the two views. `scene-angle.js` and `scene-top.js`: generated, with the scene's size, the seats, the floor's grid, the covers and the places of the animated things.
 - `art/<view>/`: `scene.png` (the scene, at twice the size), `people/<seat>-c<figure>.png` and `…b.png` (each figure already sitting on each seat, with its second frame), `walk/c<figure>-<direction><frame>.png` (walking, 4 directions × 3 frames) and `cover/<cell>.png` (the covers).
 
-**From Herdr:** `agents()`, `theme()`, `settings()` (zoom), `shared()` and `setShared()` (the view, under the key `herdr-ai-office.view`), `checking()`, `window()` (pauses while the window is hidden), `hc(["read", <agent>, "--json"])` and `run("terminal.peek", { terminal })`.
+**From Herdr:** `agents()`, `terminals()` (only each one's `report.msg`), `theme()`, `settings()` (zoom), `shared()` and `setShared()` (the view, under the key `herdr-ai-office.view`), `checking()`, `window()` (pauses while the window is hidden), `hc(["read", <agent>, "--json"])` and `run("terminal.peek", { terminal })`.
 
 **Programs:** only herdr-core's `hc read`, one agent every 2 seconds, in turn, for the bubble's description. No network, no writing to any terminal, no file read outside the mod's folder.
 
@@ -79,7 +79,7 @@ One mod, `mods/herdr-ai-office/`, with no layout of its own and no `props`:
 - With a wide or a narrow window, the scene shows whole and in proportion.
 - Each agent of the window has a person and a bubble with its name.
 - An agent that starts working walks to a computer and types; when it finishes without you looking, it walks to the meeting room; after you look, it goes to rest.
-- An agent that waits for you has its bubble in the alert colour, blinking and hopping, and the count in the bar blinks.
+- An agent that waits for you has its bubble in the alert colour, blinking and hopping, and the count in the bar blinks. The bubble says what it wants, as in "❗ approve Write: notes.txt".
 - Whoever passes behind a desk or a wall is hidden by it.
 - The bubble of whoever works shows the last thing said on the terminal's screen.
 - With someone at the arcade, the pool table, the water, the coffee or the vending machine, the thing moves.

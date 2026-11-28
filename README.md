@@ -69,7 +69,7 @@ The whole office in one scene: Development, Lounge, Kitchen, Meeting room, Games
 | Agent status | Where the person is | Second line of the bubble |
 |---|---|---|
 | working | at a computer, typing | what it is doing |
-| blocked | at the computer | "❗ waiting for you", in the alert colour, blinking and hopping |
+| blocked | at the computer | "❗" and what it wants from you ("approve Write: notes.txt"), in the alert colour, blinking and hopping |
 | done | walks to the meeting room to say so | "✅" and a summary of what it did |
 | idle | resting | the place: on the sofa, playing pool, making coffee… |
 
@@ -78,7 +78,7 @@ The whole office in one scene: Development, Lounge, Kitchen, Meeting room, Games
 **The bubble** has two parts:
 
 - **Title:** the name you gave the pane or, without one, the space's.
-- **Description:** read from the agent's terminal screen. While working, the last thing it said or did (the last line that starts with `●`). Once stopped, the summary it writes itself (the `※ recap:` line) or, without one, the last thing it said. This follows Claude Code's screen. For another agent, or with none of that on screen, the description falls back to the terminal's title or the status.
+- **Description:** read from the agent's terminal screen. While working, the last thing it said or did (the last line that starts with `●`). Once stopped, the summary it writes itself (the `※ recap:` line) or, without one, the last thing it said. While it waits for you: what Herdr says it wants (the permission or question it reported) or, without that, the question on its screen; with neither, "waiting for you". This follows Claude Code's screen. For another agent, or with none of that on screen, the description falls back to the terminal's title or the status.
 
 **Computers:** whoever works sits in Development. With its 9 desks taken, they go to the 6 of the Test room, which counts as more development. Nobody works in the meeting room: with every computer taken, the person waits in a place of rest.
 
@@ -106,8 +106,8 @@ A real game of pool (with a cue and a shot), a kanban board and a call center. T
 
 ## What the mod accesses
 
-- Herdr's own list of agents (`agents()`).
-- Each agent's terminal screen, through Herdr's `hc read` (herdr-core): one agent every 2 seconds, in turn, while the window is visible. Only the bubble's description line is taken from it.
+- Herdr's own list of agents (`agents()`) and, for whoever waits for you, what the agent reported it wants (`terminals()`).
+- Each agent's terminal screen, through Herdr's `hc read` (herdr-core): one agent every 2 seconds, in turn, while the window is visible. Only the bubble's description line is taken from it. Whoever starts waiting for you is read first.
 
 It uses no network, reads no file outside its own folder and writes to no terminal.
 

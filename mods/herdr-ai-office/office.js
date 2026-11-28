@@ -75,13 +75,32 @@ export function gist(text, working) {
   return (working ? said : recap ?? said) || null;
 }
 
+/** The question an agent's screen ends with: the last line with a "?" right above a list of numbered choices. Null
+ *  when the screen is not asking. */
+export function question(text) {
+  const lines = (text ?? "").split("\n").slice(-40).map((l) => l.replace(/[│╭╮╰╯─╌]/gu, "").trim());
+  const choices = lines.findLastIndex((l) => /^(?:[❯>]\s*)?1\.\s+\S/u.test(l));
+  for (let i = choices - 1; i >= 0 && i >= choices - 12; i--) if (lines[i].endsWith("?")) return lines[i];
+  return null;
+}
+
+/**
+ * What a waiting agent wants from the person. First Herdr's own word for it (the `msg` of the agent's report, as in
+ * "approve Write: notes.txt"), with each file's path cut to its name. Without one, the question on its screen.
+ */
+export function wants(report, asked = null) {
+  const msg = typeof report?.msg === "string" ? report.msg.trim().replace(/(^|[\s:=("'])(?:~|\.{1,2})?\/(?:[^\s/]+\/)+([^\s/]+)/gu, "$1$2") : "";
+  return msg || asked || null;
+}
+
 /**
  * The second line of the bubble. At work: what the agent is doing (`said`, from its screen), else the terminal's
- * title when it is not the name again. Finished: what it did. Resting: the place. Waiting for the person: that.
+ * title when it is not the name again. Finished: what it did. Resting: the place. Waiting for the person: what it
+ * wants (`asked`), or just that it waits.
  */
-export function doing(agent, seat, name = "", said = null) {
+export function doing(agent, seat, name = "", said = null, asked = null) {
   const same = (s) => s.toLowerCase() === name.toLowerCase();
-  if (agent.status === "blocked") return "❗ waiting for you";
+  if (agent.status === "blocked") return `❗ ${asked ?? STATUS.blocked}`;
   if (agent.status === "done") return `✅ ${said ?? "done"}`;
   if (agent.status === "working") { const title = cleanTitle(agent.title); return said ?? (title && !same(title) ? title : STATUS.working); }
   if (agent.status === "idle") return seat?.label ?? STATUS.idle;

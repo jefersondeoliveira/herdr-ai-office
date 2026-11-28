@@ -12,8 +12,8 @@
 
 import { View, div, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, theme, run, settings, hc, checking, shared, setShared, window as appWindow } from "herdr";
-import { STATUS, names, assign, doing, gist, fit, short, floor, head, advance, wander, spot, nearest } from "./office.js";
+import { agents, terminals, theme, run, settings, hc, checking, shared, setShared, window as appWindow } from "herdr";
+import { STATUS, names, assign, doing, gist, question, wants, fit, short, floor, head, advance, wander, spot, nearest } from "./office.js";
 import { VIEWS, VIEW_NAMES } from "./scene.js";
 
 // The folder of this mod under ~/.config/herdr-app. Renamed the folder? Rename it here too.
@@ -43,6 +43,7 @@ export default class Office extends View {
     this.size = null;
     this.ticks = 0;
     this.said = new Map();  // address -> what its screen says it is doing
+    this.asked = new Map(); // address -> the question on its screen, while it waits for the person
     this.turn = 0;
     this.hold = null;       // who is in the air, carried by the mouse: { address, x, y, sx, sy, moved, t0 }
     this.paf = null;        // the slap of who got loose: { x, y, until }
@@ -94,13 +95,21 @@ export default class Office extends View {
   listen(cx) {
     const all = agents(); if (all.length === 0 || this.listening) return;
     for (const id of [...this.said.keys()]) if (!all.some((a) => a.address === id)) this.said.delete(id);
-    const a = all[this.turn++ % all.length];
+    for (const id of [...this.asked.keys()]) if (all.find((a) => a.address === id)?.status !== "blocked") this.asked.delete(id);
+    // Whoever just started waiting is read first: the person should see what it wants at once.
+    const a = all.find((a) => a.status === "blocked" && !this.asked.has(a.address)) ?? all[this.turn++ % all.length];
     this.listening = true;
     cx.spawn(async (cx) => {
-      let said = null;
-      try { const r = await hc(["read", a.address, "--json"]); if (r.code === 0) said = gist(JSON.parse(r.stdout).text, a.status === "working"); } catch { /* no screen to read: the bubble says the status */ }
+      let said = null, asked = null;
+      try {
+        const r = await hc(["read", a.address, "--json"]);
+        if (r.code === 0) { const text = JSON.parse(r.stdout).text; said = gist(text, a.status === "working"); asked = question(text); }
+      } catch { /* no screen to read: the bubble says the status */ }
       this.listening = false;
-      if ((this.said.get(a.address) ?? null) !== said) { this.said.set(a.address, said); cx.notify(); }
+      let changed = false;
+      if ((this.said.get(a.address) ?? null) !== said) { this.said.set(a.address, said); changed = true; }
+      if (a.status === "blocked" && this.asked.get(a.address) !== asked) { this.asked.set(a.address, asked); changed = true; }
+      if (changed) cx.notify();
     });
   }
 
@@ -230,6 +239,7 @@ export default class Office extends View {
   /** The name and what the agent is doing, over the head. Who waits for you blinks and hops. */
   bubble({ a, seat, m, hx, hy }, name, f, t) {
     const color = t[a.status] ?? t.unknown, blocked = a.status === "blocked";
+    const asked = blocked ? wants(terminals().find((x) => x.address === a.address)?.report, this.asked.get(a.address)) : null;
     const left = Math.max(2, Math.min(f.w - BUBBLE_W - 2, Math.round(hx * f.k - BUBBLE_W / 2)));
     const top = Math.max(0, Math.round(hy * f.k - BUBBLE_H - 2));
     return h_flex().id(`bw-${a.address}`).absolute().left(left).top(top).w(BUBBLE_W).h(BUBBLE_H).justify_center().items_end()
@@ -242,6 +252,6 @@ export default class Office extends View {
           .child(div().w(6).h(6).rounded(3).flex_none().bg(blocked ? NIGHT : color))
           .child(div().font_semibold().text_color(blocked ? NIGHT : t.foreground).truncate().child(short(name, 26))))
         // Up to two lines: what the agent is doing is a sentence.
-        .child(div().max_h(24).overflow_hidden().line_height("12px").text_color(blocked ? NIGHT : t.muted).child(short(m && a.status === "idle" ? "🚶 strolling" : doing(a, seat, name, this.said.get(a.address) ?? null), 64))));
+        .child(div().max_h(24).overflow_hidden().line_height("12px").text_color(blocked ? NIGHT : t.muted).child(short(m && a.status === "idle" ? "🚶 strolling" : doing(a, seat, name, this.said.get(a.address) ?? null, asked), 64))));
   }
 }

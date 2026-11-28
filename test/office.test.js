@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { advance, assign, cleanTitle, doing, fit, floor, gist, head, names, nearest, roomOf, route, spot, wander } from "../mods/herdr-ai-office/office.js";
+import { advance, assign, cleanTitle, doing, fit, floor, gist, head, names, nearest, question, roomOf, route, spot, wander, wants } from "../mods/herdr-ai-office/office.js";
 import { VIEWS, VIEW_NAMES } from "../mods/herdr-ai-office/scene.js";
 
 const { COVERS, GRID, SCENE, SEATS } = VIEWS.angle;
@@ -81,6 +81,20 @@ describe("the office rules", () => {
     expect(doing(agent("t1", "a", "done"), SEATS.review[0], "a", "Pushed the PR")).toBe("✅ Pushed the PR");
     expect(doing(agent("t1", "a", "idle"), SEATS.idle[0], "a", "Pushed the PR")).toBe(SEATS.idle[0].label);
     expect(doing(agent("t1", "a", "idle"), SEATS.dev[0], "a")).toBe("idle");
+  });
+
+  test("who waits for you says what it wants: Herdr's word for it, or the question on its screen", () => {
+    const screen = ["● Write(hello.txt)", "", "────────", " Create file", " hello.txt", "╌╌╌╌", "  1 hi", "╌╌╌╌", " Do you want to create hello.txt?", " ❯ 1. Yes", "   2. Yes, and switch to accept edits", "   3. No", "", " Esc to cancel · Tab to amend"].join("\n");
+    expect(question(screen)).toBe("Do you want to create hello.txt?");
+    expect(question("│ Do you want to proceed?   │\n│ ❯ 1. Yes                  │\n│   2. No                   │")).toBe("Do you want to proceed?");
+    expect(question("● Is it done?\n● Bash(bun test)\n❯ ")).toBe(null);
+    expect(question(null)).toBe(null);
+    expect(wants({ msg: "approve Write: /home/someone/project/src/hello.txt" }, "Do you want to create hello.txt?")).toBe("approve Write: hello.txt");
+    expect(wants({ msg: "approve Bash: git push origin/main" })).toBe("approve Bash: git push origin/main");
+    expect(wants({ msg: "trust this folder" })).toBe("trust this folder");
+    expect(wants({ app: "pi" }, "Which one?")).toBe("Which one?");
+    expect(wants(null, null)).toBe(null);
+    expect(doing(agent("t1", "a", "blocked"), {}, "a", "something said", "approve Write: hello.txt")).toBe("❗ approve Write: hello.txt");
   });
 
   test("what the agent is doing is read from its screen: the last thing it said, or its recap once it stopped", () => {
