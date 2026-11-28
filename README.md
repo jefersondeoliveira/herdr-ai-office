@@ -8,27 +8,15 @@ Um mod para o [Herdr app](https://herdr.dev/): as sessões dos agentes da sua ja
 
 O mod vai no computador onde a **janela** do Herdr roda (não no servidor onde os agentes rodam).
 
-1. Baixe o repositório:
+1. Baixe o repositório e rode o instalador:
 
    ```sh
    git clone git@github.com:jefersondeoliveira/herdr-ai-office.git
    cd herdr-ai-office
+   ./install.sh
    ```
 
-2. Copie a pasta do mod para a pasta de mods do Herdr:
-
-   ```sh
-   mkdir -p ~/.config/herdr-app/mods
-   cp -R mods/herdr-ai-office ~/.config/herdr-app/mods/
-   ```
-
-3. Confira se o mod carrega:
-
-   ```sh
-   herdr-app check ~/.config/herdr-app/mods/herdr-ai-office
-   ```
-
-4. No Herdr, abra a paleta de comandos (**Cmd+Shift+P** no Mac, **Ctrl+Shift+P** no Linux e no Windows) e escolha uma das entradas:
+2. No Herdr, abra a paleta de comandos (**Cmd+Shift+P** no Mac, **Ctrl+Shift+P** no Linux) e escolha uma das entradas:
 
    - **Escritório virtual: abrir numa aba**
    - **Escritório virtual: abrir por cima** (chamar de novo fecha)
@@ -38,16 +26,24 @@ Não precisa reiniciar o Herdr: ele carrega a pasta sozinho.
 ### Atualizar
 
 ```sh
-git pull
-rm -r ~/.config/herdr-app/mods/herdr-ai-office
-cp -R mods/herdr-ai-office ~/.config/herdr-app/mods/
+./install.sh --update
 ```
+
+Baixa a última versão (`git pull`) e troca a instalada.
 
 ### Remover
 
 ```sh
-rm -r ~/.config/herdr-app/mods/herdr-ai-office
+./install.sh --remove
 ```
+
+### O que o instalador faz
+
+- Copia `mods/herdr-ai-office` para a pasta de mods do Herdr: `~/.config/herdr-app/mods/` (ou a de `HERDR_APP_HOME`, se você usa).
+- Troca a pasta inteira de uma vez, então arquivo antigo não sobra.
+- Roda o `herdr-app check` no fim, quando o comando existe, e avisa se o mod não carregou.
+
+Ele é um script de `bash` (Mac e Linux). No Windows, copie a pasta `mods\herdr-ai-office` à mão para a pasta de mods do Herdr.
 
 ### Atalho de teclado (opcional)
 
