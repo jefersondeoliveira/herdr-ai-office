@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "title": "Escritório",
+  "palette": [
+    { "title": "Escritório virtual: abrir numa aba", "command": "tab.new", "args": { "name": "Escritório", "mod": "herdr-ai-office" }, "words": "office agentes sessoes escritorio" },
+    { "title": "Escritório virtual: abrir por cima", "command": "mod.open", "args": { "name": "herdr-ai-office" }, "words": "office agentes sessoes escritorio" }
+  ]
+}
