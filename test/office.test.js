@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { CHARS, H, ROOMS, W, assign, cleanTitle, figure, fit, furniture, names, roleOf, roomOf, seatAt } from "../mods/herdr-ai-office/office.js";
+import { assign, cleanTitle, doing, fit, names, roleOf, roomOf } from "../mods/herdr-ai-office/office.js";
+import { LABELS, SCENE, SEATS } from "../mods/herdr-ai-office/scene.js";
 
 const agent = (address, space, status = "working", extra = {}) =>
   ({ address, status, space_name: space, tab_name: "1", pane_name: null, title: "", ...extra });
+const CAPACITY = Object.fromEntries(Object.entries(SEATS).map(([room, seats]) => [room, seats.length]));
+const seat = (agents, seats = new Map(), looks = new Map(), capacity = CAPACITY) => { assign(agents, names(agents), seats, looks, capacity, SCENE.figures); return { seats, looks }; };
 
 describe("the office rules", () => {
   test("the role comes from the names: review, test, and the rest codes", () => {
@@ -17,12 +20,12 @@ describe("the office rules", () => {
     expect(roleOf(agent("t8", "workspace", "working", { pane_name: "review do PR" }))).toBe("review");
   });
 
-  test("who works or waits for the person stays in the role's room; the others go to the copa", () => {
+  test("who works or waits for the person stays in the role's room; the others rest", () => {
     expect(roomOf(agent("t1", "reviewer", "working"))).toBe("review");
     expect(roomOf(agent("t1", "reviewer", "blocked"))).toBe("review");
-    expect(roomOf(agent("t1", "reviewer", "done"))).toBe("copa");
-    expect(roomOf(agent("t1", "reviewer", "idle"))).toBe("copa");
-    expect(roomOf(agent("t1", "reviewer", "unknown"))).toBe("copa");
+    expect(roomOf(agent("t1", "reviewer", "done"))).toBe("idle");
+    expect(roomOf(agent("t1", "reviewer", "idle"))).toBe("idle");
+    expect(roomOf(agent("t1", "reviewer", "unknown"))).toBe("idle");
   });
 
   test("two agents with the same name get the tab in the name", () => {
@@ -34,68 +37,83 @@ describe("the office rules", () => {
   });
 
   test("a seat is kept while the agent stays in the room, and freed when it leaves", () => {
-    const seats = new Map(), looks = new Map();
-    let all = [agent("t1", "a"), agent("t2", "b"), agent("t3", "c")];
-    assign(all, names(all), seats, looks);
-    expect([...seats.values()].map((s) => s.index)).toEqual([0, 1, 2]);
+    const { seats, looks } = seat([agent("t1", "a"), agent("t2", "b"), agent("t3", "c")]);
+    expect([...seats.values()].map((s) => `${s.room}${s.index}`)).toEqual(["dev0", "dev1", "dev2"]);
     const look2 = looks.get("t2");
-    all = [agent("t2", "b"), agent("t3", "c"), agent("t4", "d")];
-    assign(all, names(all), seats, looks);
-    expect(seats.get("t2")).toEqual({ room: "dev", index: 1 });
-    expect(seats.get("t4")).toEqual({ room: "dev", index: 0 });
+    seat([agent("t2", "b"), agent("t3", "c"), agent("t4", "d")], seats, looks);
+    expect(seats.get("t2")).toMatchObject({ room: "dev", index: 1 });
+    expect(seats.get("t4")).toMatchObject({ room: "dev", index: 0 });
     expect(looks.get("t2")).toBe(look2);
     expect(seats.has("t1")).toBe(false);
-    all = [agent("t2", "b", "idle"), agent("t3", "c"), agent("t4", "d")];
-    assign(all, names(all), seats, looks);
-    expect(seats.get("t2")).toEqual({ room: "copa", index: 0 });
+    seat([agent("t2", "b", "idle"), agent("t3", "c"), agent("t4", "d")], seats, looks);
+    expect(seats.get("t2")).toMatchObject({ room: "idle", index: 0 });
+    // back to work: a desk again, the first one free
+    seat([agent("t2", "b", "working"), agent("t3", "c"), agent("t4", "d")], seats, looks);
+    expect(seats.get("t2")).toMatchObject({ room: "dev", index: 1 });
   });
 
-  test("up to eight agents, nobody shares a figure; with more, everyone still has one", () => {
-    const seats = new Map(), looks = new Map();
-    const all = Array.from({ length: 11 }, (_, i) => agent(`t${i}`, `s${i}`));
-    assign(all, names(all), seats, looks);
-    expect(new Set([...looks.values()].slice(0, CHARS.length)).size).toBe(CHARS.length);
-    for (const k of looks.values()) expect(CHARS[k]).toBeDefined();
+  test("a full room sends its people to the next one, and nobody shares a seat while there is one free", () => {
+    const all = Array.from({ length: 30 }, (_, i) => agent(`t${i}`, `s${i}`));
+    const { seats } = seat(all);
+    const where = [...seats.values()].map((s) => `${s.room}${s.index}`);
+    expect(new Set(where).size).toBe(30);
+    expect(where.filter((w) => w.startsWith("dev")).length).toBe(CAPACITY.dev);
+    expect(where.filter((w) => w.startsWith("test")).length).toBe(CAPACITY.test);
+    for (const s of seats.values()) expect(SEATS[s.room][s.index]).toBeDefined();
   });
 
-  test("every seat and every piece of furniture is inside the room's image", () => {
-    for (const room of ROOMS.map((r) => r.id)) {
-      for (const n of [1, 6, 13, 20]) {
-        for (let i = 0; i < n; i++) {
-          const { at } = seatAt(room, i, n);
-          expect(at.x).toBeGreaterThan(0); expect(at.x).toBeLessThan(W);
-          expect(at.y).toBeGreaterThan(0); expect(at.y).toBeLessThan(H);
-        }
-        for (const it of furniture(room, n)) {
-          expect(it.x).toBeGreaterThan(0); expect(it.x).toBeLessThan(W);
-          expect(it.height).toBeGreaterThan(0);
-        }
-      }
-    }
+  test("with the whole office full, everyone still has a seat that exists", () => {
+    const total = Object.values(CAPACITY).reduce((a, b) => a + b, 0);
+    const all = Array.from({ length: total + 5 }, (_, i) => agent(`t${i}`, `s${i}`));
+    const { seats, looks } = seat(all);
+    expect(seats.size).toBe(total + 5);
+    for (const s of seats.values()) expect(SEATS[s.room][s.index]).toBeDefined();
+    for (const k of looks.values()) { expect(k).toBeGreaterThanOrEqual(0); expect(k).toBeLessThan(SCENE.figures); }
   });
 
-  test("every image the rules name exists in the mod's art folder", async () => {
-    const art = new URL("../mods/herdr-ai-office/art/", import.meta.url);
-    const files = new Set(ROOMS.map((r) => r.art));
-    for (const r of ROOMS) for (const it of furniture(r.id, 5)) files.add(it.file);
-    for (const c of CHARS) for (const d of ["ul", "ur", "dl", "dr"]) files.add(figure(c.id, d));
-    for (const f of files) expect(await Bun.file(new URL(f, art)).exists(), f).toBe(true);
+  test("up to six agents, nobody shares a figure", () => {
+    const { looks } = seat(Array.from({ length: SCENE.figures }, (_, i) => agent(`t${i}`, `s${i}`)));
+    expect(new Set(looks.values()).size).toBe(SCENE.figures);
   });
 
-  test("the rooms fit the block: two by two when wide, one column when narrow", () => {
-    const wide = fit(1200, 800);
-    expect(wide.cols).toBe(2);
-    expect(wide.roomH * 2 + 30 + wide.gap * 3).toBeLessThanOrEqual(801);
-    expect(wide.roomW * 2 + wide.gap * 3).toBeLessThanOrEqual(1200);
-    const narrow = fit(300, 800);
-    expect(narrow.cols).toBe(1);
-    expect(narrow.roomW).toBe(288);
+  test("the bubble says the title while working, the place while idle, else the status", () => {
+    expect(doing(agent("t1", "a", "working", { title: "✳ Revisar o PR 512" }), {})).toBe("Revisar o PR 512");
+    expect(doing(agent("t1", "a", "working"), {})).toBe("trabalhando");
+    expect(doing(agent("t1", "a", "blocked", { title: "✳ algo" }), {})).toBe("esperando você");
+    expect(doing(agent("t1", "a", "done"), SEATS.idle[0])).toBe("terminou");
+    expect(doing(agent("t1", "a", "idle"), SEATS.idle[0])).toBe(SEATS.idle[0].label);
+    expect(doing(agent("t1", "a", "idle"), SEATS.dev[0])).toBe("ocioso");
   });
 
   test("the title loses the status glyph the agent puts before it", () => {
-    expect(cleanTitle("✳ Revisar o PR 512")).toBe("Revisar o PR 512");
     expect(cleanTitle("⠋ - medindo")).toBe("medindo");
     expect(cleanTitle("[web] login")).toBe("[web] login");
     expect(cleanTitle(undefined)).toBe("");
+  });
+
+  test("the scene fits the block whole, wide or narrow", () => {
+    for (const [w, h] of [[1200, 800], [300, 900], [2000, 500]]) {
+      const f = fit(w, h, SCENE);
+      if (f.w > 160) { expect(f.w).toBeLessThanOrEqual(w - 12); expect(f.h).toBeLessThanOrEqual(h - 30 - 11); }
+      expect(Math.abs(f.w / f.h - SCENE.w / SCENE.h)).toBeLessThan(0.02);
+      expect(f.left).toBeGreaterThanOrEqual(6);
+    }
+  });
+});
+
+describe("the generated art", () => {
+  test("every seat is inside the picture and has an image for every figure", async () => {
+    const art = new URL("../mods/herdr-ai-office/art/", import.meta.url);
+    expect(await Bun.file(new URL("scene.png", art)).exists()).toBe(true);
+    for (const seats of Object.values(SEATS)) for (const s of seats) {
+      expect(s.hx).toBeGreaterThan(0); expect(s.hx).toBeLessThan(SCENE.w);
+      expect(s.hy).toBeGreaterThan(0); expect(s.hy).toBeLessThan(SCENE.h);
+      for (let c = 0; c < SCENE.figures; c++) expect(await Bun.file(new URL(`people/${s.id}-c${c}.png`, art)).exists(), `${s.id}-c${c}`).toBe(true);
+    }
+    for (const l of LABELS) { expect(l.x).toBeGreaterThan(0); expect(l.x).toBeLessThan(SCENE.w); }
+  });
+
+  test("every resting place says what the person does there", () => {
+    for (const s of SEATS.idle) expect(s.label).toBeTruthy();
   });
 });

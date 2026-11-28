@@ -1,0 +1,158 @@
+// Generates the mod's art: `bun build/generate.js`.
+//
+// The office is drawn by code (build/office-scene.js: walls, floors and furniture as boxes, an axonometric
+// projection and a depth buffer). A Herdr mod cannot paint pixels, only place images, so everything is drawn here,
+// once: the scene as one picture, and each figure already sitting on each seat, with the desk or the wall in front
+// of it cut out against the scene's depth. The mod then only puts one image over the other.
+//
+// Out: mods/herdr-ai-office/art/scene.png, art/people/<seat>-c<figure>.png and mods/herdr-ai-office/scene.js.
+
+import { deflateSync, inflateSync } from "node:zlib";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+
+const ROOT = new URL("../", import.meta.url), MOD = new URL("mods/herdr-ai-office/", ROOT), ART = new URL("art/", MOD);
+const CHARS = 6, PX = 2;      // PX: scene pixels per sprite pixel
+const OUT_SCALE = 2;          // the images go out twice as large, pixel for pixel: they stay sharp on a dense screen
+
+// ---- PNG, the little that is needed: 8-bit RGBA, no interlace ----
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc = (buf) => { let c = 0xffffffff; for (const b of buf) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+function chunk(type, data) {
+  const out = Buffer.alloc(12 + data.length);
+  out.writeUInt32BE(data.length, 0); out.write(type, 4, "latin1"); Buffer.from(data).copy(out, 8);
+  out.writeUInt32BE(crc(out.subarray(4, 8 + data.length)), 8 + data.length);
+  return out;
+}
+function encodePng(w, h, rgba) {
+  const raw = Buffer.alloc((w * 4 + 1) * h);
+  for (let y = 0; y < h; y++) Buffer.from(rgba.buffer, rgba.byteOffset + y * w * 4, w * 4).copy(raw, y * (w * 4 + 1) + 1);
+  const head = Buffer.alloc(13); head.writeUInt32BE(w, 0); head.writeUInt32BE(h, 4); head[8] = 8; head[9] = 6;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))]);
+}
+function decodePng(buf) {
+  const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
+  if (buf[24] !== 8 || buf[25] !== 6 || buf[28] !== 0) throw new Error("only 8-bit RGBA PNG without interlace is read");
+  const parts = [];
+  for (let o = 8; o < buf.length;) { const len = buf.readUInt32BE(o), type = buf.toString("latin1", o + 4, o + 8); if (type === "IDAT") parts.push(buf.subarray(o + 8, o + 8 + len)); o += 12 + len; }
+  const raw = inflateSync(Buffer.concat(parts)), line = w * 4, data = new Uint8Array(line * h);
+  for (let y = 0; y < h; y++) {
+    const filter = raw[y * (line + 1)], src = y * (line + 1) + 1, dst = y * line;
+    for (let x = 0; x < line; x++) {
+      const a = x >= 4 ? data[dst + x - 4] : 0, b = y > 0 ? data[dst - line + x] : 0, c = x >= 4 && y > 0 ? data[dst - line + x - 4] : 0;
+      const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+      const pred = filter === 0 ? 0 : filter === 1 ? a : filter === 2 ? b : filter === 3 ? (a + b) >> 1 : pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      data[dst + x] = (raw[src + x] + pred) & 255;
+    }
+  }
+  return { width: w, height: h, data };
+}
+/** Each pixel becomes a square of `n` x `n`. */
+function enlarge(w, h, rgba, n) {
+  const out = new Uint8Array(w * n * h * n * 4);
+  for (let y = 0; y < h * n; y++) for (let x = 0; x < w * n; x++) { const s = (Math.floor(y / n) * w + Math.floor(x / n)) * 4, d = (y * w * n + x) * 4; out[d] = rgba[s]; out[d + 1] = rgba[s + 1]; out[d + 2] = rgba[s + 2]; out[d + 3] = rgba[s + 3]; }
+  return out;
+}
+
+// ---- The scene, drawn outside a browser ----
+globalThis.window = globalThis;
+globalThis.ImageData = class { constructor(w, h) { this.width = w; this.height = h; this.data = new Uint8ClampedArray(w * h * 4); } };
+await import("./office-scene.js");
+const { AW, AH, S, EZ, DA, DB, proj, depth, image, devDesks, testDesks, callDesks, attendantDesk } = globalThis.SCENE;
+
+// Only the part of the picture that has the building, with a margin (room for the bubbles on top).
+const CROP = (() => {
+  let x0 = AW, y0 = AH, x1 = 0, y1 = 0;
+  for (let y = 0; y < AH; y++) for (let x = 0; x < AW; x++) if (depth[y * AW + x] > -1e8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const x = Math.max(0, x0 - 20), y = Math.max(0, y0 - 46);
+  return { x, y, w: Math.min(AW, x1 + 20) - x, h: Math.min(AH, y1 + 14) - y };
+})();
+
+// ---- The seats (from the lab's page: where each one sits, facing where, how high the seat is) ----
+const P = (x, y, dir, sit, act, front) => ({ x, y, dir, sit: sit ?? 0, act: act ?? null, front: front ?? 0.33 });
+const deskSeat = (d) => P(d[0] + 0.05, d[1] - 1.2, "down", 0.4, "desk");
+const MEETING = [P(22.6, 6.5, "down"), P(24.4, 6.5, "down"), P(22.3, 9.15, "up"), P(24.1, 9.15, "up"), P(20.8, 6.5, "down"), P(26.2, 6.5, "down"), P(20.5, 9.15, "up"), P(25.9, 9.15, "up"), P(19.15, 7.8, "right"), P(27.85, 7.8, "left")]
+  .map((s) => ({ ...s, sit: 0.38, front: 0.3, act: "read" }));
+const SOFA_L = P(11.6, -2.5, "down", 0.4, "read", 0.5), SOFA_R = P(13.1, -2.5, "down", 0.4, "read", 0.5), CHAIR_W = P(10.4, -0.45, "right", 0.4, "read", 0.5), CHAIR_E = P(14.9, -0.35, "left", 0.4, "read", 0.5);
+const WATER = P(21.6, -1.85, "up"), VENDING = P(19.85, -1.85, "up"), COFFEE = P(24.4, -1.85, "up"), ARCADE = P(1.85, 14.35, "up");
+const POOL = [P(4.7, 15.2, "right"), P(10.05, 15.2, "left"), P(7.3, 13.35, "down"), P(7.3, 17.05, "up")];
+const says = (place, label) => ({ ...place, label });
+const ROOMS = {
+  dev: devDesks.map(deskSeat),
+  // the two test desks, then the call center's: the attendant's and the three in the back
+  test: [...testDesks, attendantDesk, ...callDesks].map(deskSeat),
+  review: MEETING,
+  idle: [
+    says(SOFA_L, "🛋️ no sofá"), says(ARCADE, "🕹️ no fliperama"), says(WATER, "💧 pegando água"), says(CHAIR_E, "🛋️ na poltrona"),
+    says(POOL[0], "🎱 na sinuca"), says(POOL[1], "🎱 na sinuca"), says(SOFA_R, "🛋️ no sofá"), says(VENDING, "🍫 na máquina de lanches"),
+    says(CHAIR_W, "🛋️ na poltrona"), says(POOL[2], "🎱 na sinuca"), says(COFFEE, "☕ fazendo um café"), says(POOL[3], "🎱 na sinuca"),
+  ],
+};
+
+// ---- One figure on one seat, against the scene's depth (the lab page's drawPerson, without what moves) ----
+const LEGS = 7, LEG_ROWS = 9;      // the sprite's leg rows, and how many they take sitting (the thighs come forward)
+const BOX = { left: 11 * PX, up: 32 * PX + 2, w: 22 * PX, h: 42 * PX + 2 };      // around the feet: room for the legs to the side
+function person(sheet, a) {
+  const row = a.dir === "down" ? 0 : a.dir === "up" ? 1 : 2, mirror = a.dir === "left", sit = a.sit;
+  // The sheet's typing and reading frames are seated figures: at a desk the typing one, reading on a sofa or at
+  // the meeting table, and whoever stands keeps the standing frame.
+  const col = !sit ? 1 : a.act === "read" ? 5 : 3;
+  const px = (sx, sy) => { const o = ((row * 32 + sy) * sheet.width + col * 16 + (mirror ? 15 - sx : sx)) * 4; return sheet.data[o + 3] < 128 ? null : o; };
+  const body = sit ? 32 - LEGS : 32, p = proj(a.x, a.y, sit);
+  const ax = Math.round(p[0]), ay = Math.round(p[1]) + (sit ? 2 * PX : 0), d0 = DA * a.x + DB * a.y + sit + 0.25;
+  const x0 = ax - BOX.left, y0 = ay - BOX.up, out = new Uint8Array(BOX.w * BOX.h * 4);
+  const put = (x, y, d, o) => {
+    if (x < 0 || y < 0 || x >= AW || y >= AH || d < depth[y * AW + x] - 1e-4) return;      // something of the scene stands in front
+    const k = ((y - y0) * BOX.w + (x - x0)) * 4; if (x < x0 || y < y0 || x >= x0 + BOX.w || y >= y0 + BOX.h) return;
+    out[k] = sheet.data[o]; out[k + 1] = sheet.data[o + 1]; out[k + 2] = sheet.data[o + 2]; out[k + 3] = 255;
+  };
+  for (let sy = 0; sy < body; sy++) for (let sx = 0; sx < 16; sx++) {
+    const o = px(sx, sy); if (o === null) continue;
+    for (let j = 0; j < PX; j++) { const y = ay - (body - sy) * PX + j, d = d0 + Math.max(0, (ay - y) / S) / EZ; for (let i = 0; i < PX; i++) put(ax - 8 * PX + sx * PX + i, y, d, o); }
+  }
+  if (sit && a.dir !== "up") {
+    // The legs: in front of the seat's edge (so the cushion does not hide them), down to the floor.
+    const side = a.dir === "right" ? 1 : a.dir === "left" ? -1 : 0;
+    const dLegs = side ? DA * (a.x + side * a.front) + DB * a.y + sit + 0.2 : DA * a.x + DB * (a.y + a.front) + sit + 0.2;
+    for (let r = 0; r < LEG_ROWS; r++) for (let sx = 0; sx < 16; sx++) {
+      const o = px(sx, body + Math.floor((r * LEGS) / LEG_ROWS)); if (o === null) continue;
+      const shift = side * Math.round((r * 3) / LEG_ROWS + 1) * PX;      // sideways, the knees point where the person faces
+      for (let j = 0; j < PX; j++) for (let i = 0; i < PX; i++) put(ax - 8 * PX + sx * PX + i + shift, ay + r * PX + j, dLegs, o);
+    }
+  }
+  return { out, box: { x: x0 - CROP.x, y: y0 - CROP.y, w: BOX.w, h: BOX.h }, head: { x: ax - CROP.x, y: ay - body * PX - CROP.y }, feet: ay };
+}
+
+// ---- Out ----
+await rm(ART, { recursive: true, force: true });
+await mkdir(new URL("people/", ART), { recursive: true });
+
+const scene = new Uint8Array(CROP.w * CROP.h * 4);
+for (let y = 0; y < CROP.h; y++) scene.set(image.data.subarray(((y + CROP.y) * AW + CROP.x) * 4, ((y + CROP.y) * AW + CROP.x + CROP.w) * 4), y * CROP.w * 4);
+await writeFile(new URL("scene.png", ART), encodePng(CROP.w * OUT_SCALE, CROP.h * OUT_SCALE, enlarge(CROP.w, CROP.h, scene, OUT_SCALE)));
+
+const sheets = [];
+for (let c = 0; c < CHARS; c++) sheets.push(decodePng(await readFile(new URL(`characters/char_${c}.png`, import.meta.url))));
+const seats = {};
+let files = 0;
+for (const [room, places] of Object.entries(ROOMS)) {
+  seats[room] = [];
+  for (const [i, place] of places.entries()) {
+    let shape = null;
+    for (const [c, sheet] of sheets.entries()) {
+      const drawn = person(sheet, place); shape = drawn;
+      await writeFile(new URL(`people/${room}${i}-c${c}.png`, ART), encodePng(BOX.w * OUT_SCALE, BOX.h * OUT_SCALE, enlarge(BOX.w, BOX.h, drawn.out, OUT_SCALE)));
+      files++;
+    }
+    seats[room].push({ id: `${room}${i}`, ...shape.box, hx: shape.head.x, hy: shape.head.y, feet: shape.feet, ...(place.label ? { label: place.label } : {}) });
+  }
+}
+const tag = (text, X, Y, Z) => { const [x, y] = proj(X, Y, Z); return { text, x: Math.round(x - CROP.x), y: Math.round(y - CROP.y) }; };
+const labels = [tag("Desenvolvimento", 0.3, 0, 2.75), tag("Lounge", 7.4, -3.4, 2.75), tag("Copa", 19, -3.4, 2.75), tag("Sala de reunião", 17.2, 3.3, 1.8), tag("Sala de jogos", -0.6, 11.4, 2.05), tag("Sala de testes", 17.2, 12.8, 1.8)];
+await writeFile(new URL("scene.js", MOD), `// Generated by build/generate.js: do not edit. Sizes and places are in the scene's own pixels (the picture is ${CROP.w} x ${CROP.h}).
+export const SCENE = ${JSON.stringify({ w: CROP.w, h: CROP.h, figures: CHARS })};
+/** Each seat: the box of its figure's image (x, y, w, h), the top of the head (hx, hy), and how low the feet are. */
+export const SEATS = ${JSON.stringify(seats, null, 1).replace(/\n\s+(?="|\})/g, " ").replace(/\{ /g, "{ ")};
+export const LABELS = ${JSON.stringify(labels)};
+`);
+await writeFile(new URL("LICENSE-pixel-agents.txt", ART), await readFile(new URL("characters/LICENSE-pixel-agents.txt", import.meta.url)));
+console.log(`scene ${CROP.w}x${CROP.h} (x${OUT_SCALE}), ${files} figures, seats:`, Object.fromEntries(Object.entries(seats).map(([k, v]) => [k, v.length])));
