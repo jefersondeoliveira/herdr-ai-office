@@ -1,149 +1,157 @@
 # herdr-ai-office
 
-Um mod para o [Herdr app](https://herdr.dev/): as sessões dos agentes da sua janela aparecem como pessoas num escritório.
+A mod for the [Herdr app](https://herdr.dev/): the agents of your window show up as people in a pixel-art office.
 
-> Estado: a cena já foi conferida numa janela do Herdr.  Se algo aparecer torto, abra uma issue com a saída do `herdr-app check` ou um `herdr-app shot`.
+![herdr-ai-office](preview.png)
 
-## Como usar
+## Install
 
-O mod vai no computador onde a **janela** do Herdr roda (não no servidor onde os agentes rodam).
+The mod goes on the computer where the Herdr **window** runs (not on the server where the agents run).
 
-1. Baixe o repositório e rode o instalador:
+**With your agent:** in Herdr, ask your agent to add the mod from this repository (or from its page in the Herdr mods gallery).
+
+**By hand:**
+
+1. Clone the repository and run the installer:
 
    ```sh
-   git clone git@github.com:jefersondeoliveira/herdr-ai-office.git
+   git clone https://github.com/jefersondeoliveira/herdr-ai-office.git
    cd herdr-ai-office
    ./install.sh
    ```
 
-2. No Herdr, abra a paleta de comandos (**Cmd+Shift+P** no Mac, **Ctrl+Shift+P** no Linux) e escolha uma das entradas:
+2. In Herdr, open the command palette (**Cmd+Shift+P** on macOS, **Ctrl+Shift+P** on Linux) and pick one:
 
-   - **Escritório virtual: abrir numa aba**
-   - **Escritório virtual: abrir por cima** (chamar de novo fecha)
+   - **Office: open in a tab**
+   - **Office: open on top** (calling it again closes it)
 
-Não precisa reiniciar o Herdr: ele carrega a pasta sozinho.
+No restart needed: Herdr loads the folder by itself.
 
-### Atualizar
+### Update
 
 ```sh
 ./install.sh --update
 ```
 
-Baixa a última versão (`git pull`) e troca a instalada.
+Pulls the latest version (`git pull`) and replaces the installed one.
 
-### Remover
+### Remove
 
 ```sh
 ./install.sh --remove
 ```
 
-### O que o instalador faz
+### What the installer does
 
-- Copia `mods/herdr-ai-office` para a pasta de mods do Herdr: `~/.config/herdr-app/mods/` (ou a de `HERDR_APP_HOME`, se você usa).
-- Troca a pasta inteira de uma vez, então arquivo antigo não sobra.
-- Roda o `herdr-app check` no fim, quando o comando existe, e avisa se o mod não carregou.
+- Copies `mods/herdr-ai-office` into Herdr's mods folder: `~/.config/herdr-app/mods/` (or the one under `HERDR_APP_HOME`, if you use it).
+- Swaps the whole folder at once, so no old file is left behind.
+- Runs `herdr-app check` at the end, when the command exists, and tells you if the mod did not load.
 
-Ele é um script de `bash` (Mac e Linux). No Windows, copie a pasta `mods\herdr-ai-office` à mão para a pasta de mods do Herdr.
+It is a `bash` script (macOS and Linux). On Windows, copy the `mods\herdr-ai-office` folder by hand into Herdr's mods folder.
 
-### Atalho de teclado (opcional)
+### Keyboard shortcut (optional)
 
-No `~/.config/herdr-app/keys.json`, na seção `global`, aponte uma tecla livre para o mod. Exemplo:
+In `~/.config/herdr-app/keys.json`, in the `global` section, point a free key at the mod. For example:
 
 ```json
 "ctrl-alt-o": "mod.open:herdr-ai-office"
 ```
 
-## O que aparece
+## What you see
 
-O escritório inteiro numa cena só: Desenvolvimento, Lounge, Copa, Sala de reunião, Sala de jogos e Sala de testes.
+The whole office in one scene: Development, Lounge, Kitchen, Meeting room, Games room and Test room.
 
-**Duas vistas**, trocadas pelos botões "vista" no topo, à direita: **em ângulo** (a do lab) e **de cima** (a planta em 2D). É o mesmo escritório, com as mesmas pessoas nos mesmos lugares. O Herdr guarda a escolha.
+**Two views**, switched with the "view" buttons at the top right: **angled** and **top-down**. It is the same office, with the same people in the same places. Herdr remembers the choice.
 
-- Cada agente é uma pessoa, com um balão sobre a cabeça.
-- No topo, a contagem por estado.
+- Each agent is a person, with a bubble over the head.
+- At the top, the count per status.
 
-| Estado do agente | Onde a pessoa fica | Segunda linha do balão |
+| Agent status | Where the person is | Second line of the bubble |
 |---|---|---|
-| trabalhando | num computador, digitando | o que ele está fazendo |
-| esperando você | no computador | "❗ esperando você", na cor de alerta, piscando e pulando |
-| terminou | vai à sala de reunião avisar | "✅" e o resumo do que fez |
-| ocioso | descansando | o lugar: no sofá, na sinuca, fazendo um café… |
+| working | at a computer, typing | what it is doing |
+| blocked | at the computer | "❗ waiting for you", in the alert colour, blinking and hopping |
+| done | walks to the meeting room to say so | "✅" and a summary of what it did |
+| idle | resting | the place: on the sofa, playing pool, making coffee… |
 
-"Terminou" é o estado do Herdr para quem acabou sem você ver. Quando você olha o agente, o Herdr passa a chamá-lo de ocioso, e a pessoa sai da reunião para descansar.
+"Done" is Herdr's status for an agent that finished while you were not looking. Once you look at it, Herdr calls it idle, and the person leaves the meeting room to rest.
 
-**O balão** tem duas partes:
+**The bubble** has two parts:
 
-- **Título:** o nome que você deu ao pane ou, sem ele, o do espaço.
-- **Descrição:** sai da tela do terminal do agente. Trabalhando, é a última coisa que ele disse ou fez (a última linha que começa com `●`). Parado, é o resumo que ele mesmo escreve (a linha `※ recap:`) ou, sem resumo, a última fala. Isso segue o formato do Claude Code. Para outro agente, ou sem nada disso na tela, a descrição cai no título do terminal ou no estado.
+- **Title:** the name you gave the pane or, without one, the space's.
+- **Description:** read from the agent's terminal screen. While working, the last thing it said or did (the last line that starts with `●`). Once stopped, the summary it writes itself (the `※ recap:` line) or, without one, the last thing it said. This follows Claude Code's screen. For another agent, or with none of that on screen, the description falls back to the terminal's title or the status.
 
-**Computadores:** quem trabalha senta no Desenvolvimento. Com as 9 mesas ocupadas, vai para as 6 da Sala de testes, que conta como mais desenvolvimento. Ninguém trabalha na sala de reunião: com todos os computadores ocupados, a pessoa espera num lugar de descanso.
+**Computers:** whoever works sits in Development. With its 9 desks taken, they go to the 6 of the Test room, which counts as more development. Nobody works in the meeting room: with every computer taken, the person waits in a place of rest.
 
-**Descansar** é ir para o lounge, a copa ou a sala de jogos.
+**Resting** means the lounge, the kitchen or the games room.
 
-**Andar:** quando o estado muda, a pessoa caminha até o lugar novo, desviando de parede e móvel. Quem tem trabalho vai depressa, quem está ocioso passeia. Agente novo entra pela porta. De vez em quando (mais ou menos uma vez por minuto, cada um), um ocioso levanta e vai para outro lugar de descanso livre.
+**Walking:** when the status changes, the person walks to the new place, around walls and furniture. Whoever has work hurries, the idle stroll. A new agent comes in by the door. Now and then (about once a minute each), someone idle gets up and goes to another free place of rest.
 
-**Atenção:** além do balão, o contador "esperando você" do topo pisca enquanto houver alguém esperando.
+**Attention:** besides the bubble, the "waiting for you" count at the top blinks while anyone is waiting.
 
-**As coisas respondem**, como na página do lab: com alguém no fliperama, a tela joga; na sinuca, as bolas rolam; a água borbulha, o café solta vapor e a máquina de lanches acende. É uma versão simples: luzes que piscam e bolas que vão e voltam.
+**Things answer** whoever uses them: with someone at the arcade, the screen plays; at the pool table, the balls roll; the water bubbles, the coffee steams and the vending machine lights up. It is a simple version: lights that blink and balls that go back and forth.
 
-**Lugares:** 15 computadores, 10 cadeiras na reunião e 12 lugares de descanso. Há 6 figuras: do sétimo agente em diante, elas se repetem.
+**Seats:** 15 computers, 10 chairs in the meeting room and 12 places of rest. There are 6 figures: from the seventh agent on, they repeat.
 
-### Falar com um agente
+### Talking to an agent
 
-Clique numa pessoa ou no balão. O Herdr abre a espiada naquele agente: o terminal de verdade dele, por cima do escritório. Dá para ler o que ele diz e digitar ali. A própria espiada tem os botões de fechar e de manter como aba.
+Click a person or a bubble. Herdr opens its peek on that agent: its real terminal, over the office. You read what it says and type there. The peek has its own buttons to close and to keep as a tab.
 
-### O que ficou de fora, em relação à página do lab
+### Picking someone up
 
-A partida de sinuca de verdade (com taco e tacada), arrastar as pessoas com o mouse, o quadro do Linear e o call center. Os nomes das salas também não aparecem.
+Press and hold on someone **idle** and drag: they come off the floor, kick, wave their arms and ask for help. Let go, and they land at the free place of rest nearest to the cursor. If work arrives while you hold them, they slap the cursor ("💥 paf!"), get loose and walk to a computer. Whoever works cannot be picked up. A press that does not move is a click.
 
-## O que o mod acessa
+### Not here
 
-- A lista de agentes do próprio Herdr (`agents()`).
-- A tela do terminal de cada agente, pelo `hc read` do Herdr (herdr-core): um agente a cada 2 segundos, em rodízio, com a janela visível. Dela sai só a linha da descrição do balão.
+A real game of pool (with a cue and a shot), a kanban board and a call center. The rooms have no name tags.
 
-Não usa rede, não lê arquivo fora da pasta dele e não escreve em terminal nenhum.
+## What the mod accesses
 
-## Mexer no mod
+- Herdr's own list of agents (`agents()`).
+- Each agent's terminal screen, through Herdr's `hc read` (herdr-core): one agent every 2 seconds, in turn, while the window is visible. Only the bubble's description line is taken from it.
 
-- `mods/herdr-ai-office/office.js`: as regras (sala, assento, figura, nomes, caminho, passeio). Sem desenho, para poder testar fora do Herdr.
-- `mods/herdr-ai-office/main.js`: o desenho.
-- `mods/herdr-ai-office/mod.json`: as entradas da paleta.
-- `mods/herdr-ai-office/scene.js`: a lista das vistas.
-- `mods/herdr-ai-office/scene-angle.js`, `scene-top.js` e `mods/herdr-ai-office/art/`: gerados, não edite.
+It uses no network, reads no file outside its own folder and writes to no terminal.
 
-Se renomear a pasta do mod, troque também o nome `MOD` no `main.js` e os nomes no `mod.json`.
+## Working on the mod
 
-Testes das regras (precisa do [Bun](https://bun.sh)):
+- `mods/herdr-ai-office/office.js`: the rules (room, seat, figure, names, description, path, strolling). No drawing, so they can be tested outside Herdr.
+- `mods/herdr-ai-office/main.js`: the drawing and the mouse.
+- `mods/herdr-ai-office/mod.json`: the palette entries.
+- `mods/herdr-ai-office/scene.js`: the list of views.
+- `mods/herdr-ai-office/scene-angle.js`, `scene-top.js` and `mods/herdr-ai-office/art/`: generated, do not edit.
+
+If you rename the mod's folder, change the `MOD` name in `main.js` and the names in `mod.json` too.
+
+Tests of the rules (needs [Bun](https://bun.sh)):
 
 ```sh
 bun test
 ```
 
-### A cena
+### The scene
 
-Um mod do Herdr só posiciona imagens, não pinta pixels. Por isso a arte é gerada antes:
+A Herdr mod only places images, it does not paint pixels. So the art is generated beforehand:
 
 ```sh
 bun build/generate.js
 ```
 
-- `build/office-scene.js` desenha o escritório por código (paredes, pisos e móveis, com profundidade por pixel).
-- As duas vistas saem desse mesmo desenho: o gerador só troca a projeção (a linha `VIEWS` do `build/generate.js`). Cada vista tem a sua pasta em `art/`.
-- `build/generate.js` grava a cena numa imagem e cada figura já sentada em cada assento, com a mesa ou a parede da frente recortada. Os assentos e as salas estão nesse arquivo.
-- Quem anda não tem como ser desenhado antes em cada ponto. Então o gerador grava os quadros de caminhada inteiros e, para cada célula do chão, uma "tampa": o pedaço da cena que fica na frente de quem está ali. O mod desenha a pessoa e, por cima, a tampa da célula.
-- O chão é uma grade de células de meio metro. O gerador marca as livres e o mod acha o caminho entre elas.
+- `build/office-scene.js` draws the office in code (walls, floors and furniture, with a depth per pixel).
+- Both views come from that same drawing: the generator only changes the projection (the `VIEWS` line of `build/generate.js`). Each view has its folder under `art/`.
+- `build/generate.js` writes the scene as one image, and each figure already sitting on each seat, with the desk or wall in front of it cut out. The seats and rooms are in that file.
+- Whoever walks cannot be drawn beforehand at every point. So the generator writes the walking frames whole and, for each cell of the floor, a "cover": the bit of the scene that stands in front of someone there. The mod draws the person and, over it, the cover of the cell.
+- The floor is a grid of half-unit cells. The generator marks the free ones and the mod finds the way between them.
 
-Rode de novo depois de mexer na cena, nos assentos ou nas figuras, e commite o resultado.
+Run it again after changing the scene, the seats or the figures, and commit the result.
 
-## Arte
+## Art
 
-- A cena é desenhada pelo código deste repositório.
-- As seis figuras são do projeto [Pixel Agents](https://github.com/pablodelucca/pixel-agents), de Pablo De Lucca, sob a licença MIT, baseadas no pacote [Metro City](https://jik-a-4.itch.io/metrocity-free-topdown-character-pack), de JIK-A-4. O texto da licença está em `mods/herdr-ai-office/art/LICENSE-pixel-agents.txt`.
+- The scene is drawn by the code of this repository.
+- The six figures are from [Pixel Agents](https://github.com/pablodelucca/pixel-agents), by Pablo De Lucca, under the MIT licence, based on the [Metro City](https://jik-a-4.itch.io/metrocity-free-topdown-character-pack) pack by JIK-A-4. The licence text is in `mods/herdr-ai-office/art/LICENSE-pixel-agents.txt`.
 
-## Galeria do Herdr
+## Herdr mods gallery
 
-O repositório segue o formato da galeria de mods do Herdr: a pasta `mods/herdr-ai-office/`, o `RECIPE.md` (o roteiro para um agente reconstruir o mod do zero) e o `preview.png`. Quem usa o Herdr pode pedir ao próprio agente para adicionar o mod a partir do endereço da galeria ou deste repositório.
+The repository follows the format of Herdr's mods gallery: the `mods/herdr-ai-office/` folder, `RECIPE.md` (the brief for an agent to build the mod from scratch) and `preview.png`.
 
-## Licença
+## Licence
 
-MIT, em `LICENSE`. As figuras têm a licença própria, também MIT (veja "Arte").
+MIT, in `LICENSE`. The figures have their own licence, also MIT (see "Art").

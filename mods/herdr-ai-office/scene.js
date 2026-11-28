@@ -4,4 +4,4 @@ import * as angle from "./scene-angle.js";
 import * as top from "./scene-top.js";
 
 export const VIEWS = { angle, top };
-export const VIEW_NAMES = { angle: "em ângulo", top: "de cima" };
+export const VIEW_NAMES = { angle: "angled", top: "top-down" };

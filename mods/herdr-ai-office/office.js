@@ -1,7 +1,7 @@
 // The rules of the office, with no drawing: which room each agent goes to, which seat, which figure, what the
 // bubble says. Pure functions over what Herdr's `agents()` gives, so they can be tested outside the app.
 
-export const STATUS = { working: "trabalhando", blocked: "esperando você", done: "terminou", idle: "ocioso", unknown: "sem estado" };
+export const STATUS = { working: "working", blocked: "waiting for you", done: "done", idle: "idle", unknown: "no status" };
 
 /**
  * Who works, or waits for the person, is at a computer: the development's first, then the test room's (the two are
@@ -81,8 +81,8 @@ export function gist(text, working) {
  */
 export function doing(agent, seat, name = "", said = null) {
   const same = (s) => s.toLowerCase() === name.toLowerCase();
-  if (agent.status === "blocked") return "❗ esperando você";
-  if (agent.status === "done") return `✅ ${said ?? "terminou"}`;
+  if (agent.status === "blocked") return "❗ waiting for you";
+  if (agent.status === "done") return `✅ ${said ?? "done"}`;
   if (agent.status === "working") { const title = cleanTitle(agent.title); return said ?? (title && !same(title) ? title : STATUS.working); }
   if (agent.status === "idle") return seat?.label ?? STATUS.idle;
   return STATUS[agent.status] ?? STATUS.unknown;
@@ -166,6 +166,14 @@ export function wander(agents, seats, moves, capacity, chance, random = Math.ran
     s.index = open[Math.floor(random() * open.length)]; went = true;
   }
   return went;
+}
+
+/** The free place of rest nearest to a point of the picture (someone carried by the mouse is dropped there), or
+ *  null when all are taken. `taken`: the indexes in use. */
+export function nearest(seats, taken, x, y) {
+  let best = null, near = Infinity;
+  seats.forEach((s, i) => { const d = Math.hypot(s.x + s.w / 2 - x, s.y + s.h / 2 - y); if (!taken.has(i) && d < near) { near = d; best = i; } });
+  return best;
 }
 
 /** The scene, whole, inside a block of `width` x `height` under a header: how wide it is drawn, and where. */

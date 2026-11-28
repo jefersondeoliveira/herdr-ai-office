@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { advance, assign, cleanTitle, doing, fit, floor, gist, head, names, roomOf, route, spot, wander } from "../mods/herdr-ai-office/office.js";
+import { advance, assign, cleanTitle, doing, fit, floor, gist, head, names, nearest, roomOf, route, spot, wander } from "../mods/herdr-ai-office/office.js";
 import { VIEWS, VIEW_NAMES } from "../mods/herdr-ai-office/scene.js";
 
 const { COVERS, GRID, SCENE, SEATS } = VIEWS.angle;
@@ -71,29 +71,29 @@ describe("the office rules", () => {
   });
 
   test("the bubble's second line: what the agent does at work, what it did when done, the place while idle", () => {
-    expect(doing(agent("t1", "a", "working", { title: "✳ Revisar o PR 512" }), {}, "a")).toBe("Revisar o PR 512");
-    expect(doing(agent("t1", "a", "working", { title: "✳ Revisar o PR 512" }), {}, "a", "Bash(bun test)")).toBe("Bash(bun test)");
+    expect(doing(agent("t1", "a", "working", { title: "✳ Review PR 512" }), {}, "a")).toBe("Review PR 512");
+    expect(doing(agent("t1", "a", "working", { title: "✳ Review PR 512" }), {}, "a", "Bash(bun test)")).toBe("Bash(bun test)");
     // the title that only repeats the name says nothing
-    expect(doing(agent("t1", "builder A", "working", { title: "✳ Builder A" }), {}, "builder A")).toBe("trabalhando");
-    expect(doing(agent("t1", "a", "working"), {}, "a")).toBe("trabalhando");
-    expect(doing(agent("t1", "a", "blocked", { title: "✳ algo" }), {}, "a", "algo dito")).toBe("❗ esperando você");
-    expect(doing(agent("t1", "a", "done"), SEATS.review[0], "a")).toBe("✅ terminou");
-    expect(doing(agent("t1", "a", "done"), SEATS.review[0], "a", "Subi o PR")).toBe("✅ Subi o PR");
-    expect(doing(agent("t1", "a", "idle"), SEATS.idle[0], "a", "Subi o PR")).toBe(SEATS.idle[0].label);
-    expect(doing(agent("t1", "a", "idle"), SEATS.dev[0], "a")).toBe("ocioso");
+    expect(doing(agent("t1", "builder A", "working", { title: "✳ Builder A" }), {}, "builder A")).toBe("working");
+    expect(doing(agent("t1", "a", "working"), {}, "a")).toBe("working");
+    expect(doing(agent("t1", "a", "blocked", { title: "✳ something" }), {}, "a", "something said")).toBe("❗ waiting for you");
+    expect(doing(agent("t1", "a", "done"), SEATS.review[0], "a")).toBe("✅ done");
+    expect(doing(agent("t1", "a", "done"), SEATS.review[0], "a", "Pushed the PR")).toBe("✅ Pushed the PR");
+    expect(doing(agent("t1", "a", "idle"), SEATS.idle[0], "a", "Pushed the PR")).toBe(SEATS.idle[0].label);
+    expect(doing(agent("t1", "a", "idle"), SEATS.dev[0], "a")).toBe("idle");
   });
 
   test("what the agent is doing is read from its screen: the last thing it said, or its recap once it stopped", () => {
-    const screen = ["● Li o card.", "  detalhe", "● Bash(bun test)", "  ⎿  ok", "✶ Simmering… (7m)", "● How is Claude doing this session? (optional)", "※ recap: Estou levando o PR à dev.", "❯ ", "  ● main"].join("\n");
+    const screen = ["● Read the card.", "  detail", "● Bash(bun test)", "  ⎿  ok", "✶ Simmering… (7m)", "● How is Claude doing this session? (optional)", "※ recap: Taking the PR to dev.", "❯ ", "  ● main"].join("\n");
     expect(gist(screen, true)).toBe("Bash(bun test)");
-    expect(gist(screen, false)).toBe("Estou levando o PR à dev.");
-    expect(gist("● Só isso", false)).toBe("Só isso");
+    expect(gist(screen, false)).toBe("Taking the PR to dev.");
+    expect(gist("● Just this", false)).toBe("Just this");
     expect(gist("$ ls\nfoo", true)).toBe(null);
     expect(gist(null, true)).toBe(null);
   });
 
   test("the title loses the status glyph the agent puts before it", () => {
-    expect(cleanTitle("⠋ - medindo")).toBe("medindo");
+    expect(cleanTitle("⠋ - measuring")).toBe("measuring");
     expect(cleanTitle("[web] login")).toBe("[web] login");
     expect(cleanTitle(undefined)).toBe("");
   });
@@ -232,4 +232,11 @@ describe("walking", () => {
     expect(seats.get("t1").index).toBe(before);
   });
 
+  test("who is dropped lands on the free place of rest nearest to the cursor", () => {
+    const idle = SEATS.idle, mid = (s) => [s.x + s.w / 2, s.y + s.h / 2];
+    expect(nearest(idle, new Set(), ...mid(idle[3]))).toBe(3);
+    const second = nearest(idle, new Set([3]), ...mid(idle[3]));
+    expect(second).not.toBe(3); expect(second).not.toBe(null);
+    expect(nearest(idle, new Set(idle.keys()), 0, 0)).toBe(null);
+  });
 });

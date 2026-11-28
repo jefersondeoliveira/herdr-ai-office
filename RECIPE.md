@@ -1,83 +1,88 @@
 # herdr-ai-office
 
-Os agentes da janela do Herdr como pessoas num escritório em pixel art. Quem trabalha senta num computador e digita. Quem terminou vai à sala de reunião avisar. Quem está ocioso descansa no lounge, na copa ou na sala de jogos, e de vez em quando passeia. Quem espera você pisca e pula. Um clique na pessoa abre a espiada do Herdr naquele agente.
+The agents of the Herdr window as people in a pixel-art office. Whoever works sits at a computer and types. Whoever finished walks to the meeting room to say so. Whoever is idle rests in the lounge, the kitchen or the games room, and now and then strolls to another place. Whoever waits for you blinks and hops. A click on a person opens Herdr's peek on that agent, and someone idle can be picked up with the mouse.
 
 ![herdr-ai-office](preview.png)
 
-## O que você vê
+## What you see
 
-De cima para baixo, sobre um fundo fixo `#0d1424` (a cena é noturna e não segue o tema):
+Top to bottom, over a fixed `#0d1424` background (the scene is a night picture and does not follow the theme):
 
-- **Barra do topo, 30 px.** À esquerda, "Escritório" em negrito e a contagem por estado, cada uma com uma bolinha de 7 px na cor do tema para aquele estado: "N trabalhando", "N esperando você", "N terminou", "N ocioso". Texto `#e8e6df`, 12 px. À direita, a palavra "vista" e dois botões: "em ângulo" e "de cima". O botão da vista atual tem a borda na cor `accent` do tema.
-- **A cena.** Uma imagem só do escritório inteiro, centralizada, sempre inteira e na proporção certa, do tamanho que couber abaixo da barra. Seis ambientes: Desenvolvimento (9 mesas com computador), Lounge, Copa, Sala de reunião (mesa com 10 cadeiras), Sala de jogos (fliperama e sinuca) e Sala de testes (6 mesas com computador).
-- **As pessoas.** Uma figura de pixel art por agente, de 44 × 86 px na medida da cena. Há 6 figuras; do sétimo agente em diante elas se repetem.
-- **O balão**, sobre a cabeça de cada pessoa, com até 168 px de largura: fundo `popover` do tema, borda de 1 px na cor do estado, texto de 10 px. Primeira linha: uma bolinha de 6 px na cor do estado e o nome em negrito. Segunda parte, em até duas linhas: o que o agente está fazendo.
+- **Top bar, 30 px.** On the left, "Office" in semibold and the count per status, each with a 7 px dot in the theme's colour for that status: "N working", "N waiting for you", "N done", "N idle". Text `#e8e6df`, 12 px. On the right, the word "view" and two buttons: "angled" and "top-down". The button of the current view has its border in the theme's `accent`.
+- **The scene.** One image of the whole office, centred, always whole and in proportion, as large as fits under the bar. Six rooms: Development (9 desks with a computer), Lounge, Kitchen, Meeting room (a table with 10 chairs), Games room (arcade and pool table) and Test room (6 desks with a computer).
+- **The people.** One pixel-art figure per agent, 44 × 86 px in the scene's own measure. There are 6 figures; from the seventh agent on they repeat.
+- **The bubble**, over each person's head, up to 168 px wide: the theme's `popover` background, a 1 px border in the status colour, 10 px text. First line: a 6 px dot in the status colour and the name in semibold. Then, in up to two lines: what the agent is doing.
 
-Há duas vistas do mesmo escritório, com as mesmas pessoas nos mesmos lugares: **em ângulo** (axonométrica, 1194 × 842) e **de cima** (planta, 1028 × 834).
+There are two views of the same office, with the same people in the same places: **angled** (axonometric, 1194 × 842) and **top-down** (a plan, 1028 × 834).
 
-## Como se comporta
+## How it behaves
 
-**Por estado do agente:**
+**Per agent status:**
 
-- `working`: a pessoa vai a um computador do Desenvolvimento. Com as 9 mesas ocupadas, vai para as 6 da Sala de testes. Com as 15 ocupadas, espera num lugar de descanso. Sentada, digita: um segundo quadro da figura aparece e some sobre o primeiro, a cada 640 ms. O balão mostra o que ela faz.
-- `blocked`: fica no computador. O balão inteiro toma a cor `blocked` do tema, com texto escuro, diz "❗ esperando você", pisca (opacidade de 0,55 a 1, a cada 900 ms) e pula 5 px (a cada 700 ms). A contagem "esperando você" da barra também pisca.
-- `done`: a pessoa vai a uma cadeira da Sala de reunião. O balão diz "✅" e o resumo do que fez, ou "✅ terminou".
-- `idle` (e estado desconhecido): a pessoa vai a um dos 12 lugares de descanso. O balão diz o lugar: "🛋️ no sofá", "🛋️ na poltrona", "💧 pegando água", "🍫 na máquina de lanches", "☕ fazendo um café", "🕹️ no fliperama", "🎱 na sinuca".
+- `working`: the person goes to a computer in Development. With its 9 desks taken, to the 6 of the Test room. With all 15 taken, they wait in a place of rest. Seated, they type: a second frame of the figure fades in and out over the first, every 640 ms. The bubble shows what the agent is doing.
+- `blocked`: stays at the computer. The whole bubble takes the theme's `blocked` colour, with dark text, says "❗ waiting for you", blinks (opacity 0.55 to 1, every 900 ms) and hops 5 px (every 700 ms). The "waiting for you" count in the bar blinks too.
+- `done`: the person walks to a chair of the Meeting room. The bubble says "✅" and a summary of what it did, or "✅ done".
+- `idle` (and unknown status): the person goes to one of the 12 places of rest. The bubble says the place: "🛋️ on the sofa", "🛋️ in the armchair", "💧 getting water", "🍫 at the vending machine", "☕ making coffee", "🕹️ at the arcade", "🎱 playing pool".
 
-**O balão.** O nome é o do pane ou, sem ele, o do espaço. Dois agentes com o mesmo nome ganham " · aba". A descrição sai da tela do terminal: trabalhando, a última linha que começa com `●` ou `⏺`; parado, a linha `※ recap:` ou, sem ela, a última linha com `●`. Sem nada disso, cai no título do terminal (se não repetir o nome) ou no estado.
+**The bubble.** The name is the pane's or, without one, the space's. Two agents with the same name get " · tab" added. The description comes from the terminal's screen: while working, the last line that starts with `●` or `⏺`; once stopped, the `※ recap:` line or, without one, the last `●` line. With none of that, it falls back to the terminal's title (unless it only repeats the name) or the status.
 
-**Andar.** Quando o estado muda, a pessoa caminha até o lugar novo, desviando de parede e móvel. Quem tem trabalho anda 3 células por passo, quem está ocioso anda 1. Um passo dura 220 ms. Agente novo entra pela porta. Quem já estava lá quando o mod abre começa sentado. Mais ou menos uma vez por minuto, cada ocioso levanta e vai para outro lugar de descanso livre; no caminho o balão diz "🚶 passeando". Quem passa atrás de um móvel ou de uma parede fica escondido por ele.
+**Walking.** When the status changes, the person walks to the new place, around walls and furniture. Whoever has work moves 3 cells a step, the idle 1. A step lasts 220 ms. A new agent comes in by the door. Whoever is already there when the mod opens starts seated. About once a minute, each idle one gets up and goes to another free place of rest; on the way the bubble says "🚶 strolling". Whoever passes behind a piece of furniture or a wall is hidden by it.
 
-**Lugares.** Cada agente guarda o lugar e a figura enquanto não muda de sala. Sala cheia manda para a seguinte. Com o escritório inteiro cheio, dois dividem um lugar.
+**Seats.** Each agent keeps its seat and its figure while it stays in the same room. A full room sends people to the next one. With the whole office full, two share a seat.
 
-**As coisas respondem** a quem está parado nelas: no fliperama, 12 pontos coloridos piscam na tela; na sinuca, as bolas vão e voltam (sem ninguém, ficam paradas na mesa); na água, 3 bolhas sobem; no café, uma xícara aparece e solta vapor; na máquina de lanches, os 9 lanches e a bandeja acendem.
+**Things answer** whoever stands at them: at the arcade, 12 coloured dots blink on the screen; at the pool table, the balls go back and forth (with nobody there, they rest on the table); at the water cooler, 3 bubbles rise; at the coffee, a cup appears and steams; at the vending machine, the 9 snacks and the tray light up.
 
-**Cliques.** Na pessoa ou no balão: `terminal.peek` naquele agente. Nos botões "em ângulo" e "de cima": troca a vista, e a escolha fica guardada. Não há teclas.
+**Clicks.** On a person or a bubble: `terminal.peek` on that agent. On the "angled" and "top-down" buttons: the view changes, and the choice is kept. There are no keys.
 
-**Paleta.** Duas entradas: "Escritório virtual: abrir numa aba" e "Escritório virtual: abrir por cima".
+**Picking someone up.** Press and hold on someone idle and seated, then drag: the figure follows the cursor over everything, its legs kick (two walking frames fading into each other every 240 ms), two arms wave up and down (every 360 ms) and the bubble cycles "🆘 help!", "put me down!", "🆘 somebody help me!", "I was resting!" every 1400 ms. On release, the person lands at the free place of rest nearest to the cursor. If the agent stops being idle while held, a yellow "💥 paf!" bubble shows at the cursor for about a second, the person gets loose and walks to its new place. A press that moves less than 5 px is a click.
 
-## Feito de
+**Palette.** Two entries: "Office: open in a tab" and "Office: open on top".
 
-Um mod só, `mods/herdr-ai-office/`, sem layout próprio e sem `props`:
+## Built from
 
-- `mod.json`: `"place": "none"`, título "Escritório" e as duas entradas da paleta (`tab.new {name, mod}` e `mod.open {name}`).
-- `main.js`: o desenho. Exporta uma classe que estende `View`.
-- `office.js`: as regras, em funções puras (sala, lugar, figura, nomes, descrição, caminho, passeio, encaixe da cena).
-- `scene.js`: a lista das duas vistas. `scene-angle.js` e `scene-top.js`: gerados, com o tamanho da cena, os lugares, a grade do chão, as tampas e as posições das coisas animadas.
-- `art/<vista>/`: `scene.png` (a cena, no dobro do tamanho), `people/<lugar>-c<figura>.png` e `…b.png` (cada figura já sentada em cada lugar, com o segundo quadro), `walk/c<figura>-<direção><quadro>.png` (caminhada, 4 direções × 3 quadros) e `cover/<célula>.png` (as tampas).
+One mod, `mods/herdr-ai-office/`, with no layout of its own and no `props`:
 
-**Do Herdr:** `agents()`, `theme()`, `settings()` (zoom), `shared()` e `setShared()` (a vista, na chave `herdr-ai-office.view`), `checking()`, `window()` (pausa com a janela escondida), `hc(["read", <agente>, "--json"])` e `run("terminal.peek", { terminal })`.
+- `mod.json`: `"place": "none"`, the title "Office" and the two palette entries (`tab.new {name, mod}` and `mod.open {name}`).
+- `main.js`: the drawing and the mouse. Exports a class that extends `View`.
+- `office.js`: the rules, as pure functions (room, seat, figure, names, description, path, strolling, nearest place, fitting the scene).
+- `scene.js`: the list of the two views. `scene-angle.js` and `scene-top.js`: generated, with the scene's size, the seats, the floor's grid, the covers and the places of the animated things.
+- `art/<view>/`: `scene.png` (the scene, at twice the size), `people/<seat>-c<figure>.png` and `…b.png` (each figure already sitting on each seat, with its second frame), `walk/c<figure>-<direction><frame>.png` (walking, 4 directions × 3 frames) and `cover/<cell>.png` (the covers).
 
-**Programas:** só o `hc read` do herdr-core, um agente a cada 2 segundos, em rodízio, para a descrição do balão. Não usa rede, não escreve em terminal e não lê arquivo fora da pasta do mod.
+**From Herdr:** `agents()`, `theme()`, `settings()` (zoom), `shared()` and `setShared()` (the view, under the key `herdr-ai-office.view`), `checking()`, `window()` (pauses while the window is hidden), `hc(["read", <agent>, "--json"])` and `run("terminal.peek", { terminal })`.
 
-**Movimento, tudo nativo:** `.transition("left" | "top", { duration: 220, easing: "linear" })` nas pessoas e nos balões, `.loop("opacity" | "left" | "top", …)` no resto. Um `cx.timer.every(220)` dá os passos e só chama `cx.notify()` quando alguém andou.
+**Programs:** only herdr-core's `hc read`, one agent every 2 seconds, in turn, for the bubble's description. No network, no writing to any terminal, no file read outside the mod's folder.
 
-**Arte.** A cena é desenhada por código no repositório de origem (`build/office-scene.js`, um rasterizador com profundidade por pixel) e gravada em imagens por `build/generate.js`. As seis figuras são do Pixel Agents, de Pablo De Lucca, licença MIT (o texto está em `art/LICENSE-pixel-agents.txt`). Sem essa arte pronta, uma construção do zero precisa desenhar a própria cena e as próprias figuras.
+**Motion, all native:** `.transition("left" | "top", { duration: 220, easing: "linear" })` on people and bubbles, `.loop("opacity" | "left" | "top", …)` and `.frames(…)` for the rest. One `cx.timer.every(220)` gives the steps and only calls `cx.notify()` when someone moved.
 
-## Cuidado com
+**Mouse:** `.on_mouse_down("left", …)` on an idle person starts the hold; `.on_window_mouse_move(…)` and `.on_window_mouse_up("left", …)` on the scene follow and end it, with `local_position` divided by the zoom.
 
-- **Um mod não pinta pixels, só posiciona imagens.** Por isso cada figura é gravada antes, já sentada em cada lugar, com o móvel da frente recortado. São 37 lugares × 6 figuras, com dois quadros para quem senta.
-- **Quem anda não tem imagem recortada.** A figura de caminhada é inteira. Para escondê-la atrás dos móveis, cada célula do chão tem uma "tampa": o pedaço da cena que fica na frente de quem está ali. O mod desenha a pessoa e, logo depois, as tampas das células por onde ela passou naquele passo.
-- **A ordem do desenho importa.** As pessoas são ordenadas por profundidade (quem está mais perto do observador por último), e as tampas de cada uma vêm junto com ela.
-- **`.transition` precisa de `.id()` fixo** por agente, senão não há deslize. A figura sentada e a de caminhada usam a mesma caixa, com os pés no mesmo ponto, para a troca de imagem não dar salto.
-- **Um elemento com `.loop("top")` não pode ter também `.transition("top")`.** O balão de quem espera pula; os outros deslizam.
-- **Nada de timer para animar.** O timer só dá o passo da caminhada. Piscar, digitar e as coisas da sala são `.loop`.
-- **`on_size_change` vem em pixels da janela:** divida por `settings().zoom`.
-- **O caminho da arte** é relativo à pasta do Herdr (`mods/herdr-ai-office/art/…`). Renomeou a pasta do mod? Troque a constante `MOD` no `main.js` e os nomes no `mod.json`.
-- **A descrição do balão segue o formato da tela do Claude Code** (`●` e `※ recap:`). Para outro agente, ela cai no título do terminal ou no estado.
-- **Limites:** 15 computadores, 10 cadeiras de reunião, 12 lugares de descanso, 6 figuras. A sinuca não é uma partida: as bolas só vão e voltam.
-- **Textos em português do Brasil.**
+**Art.** The scene is drawn in code in the source repository (`build/office-scene.js`, a rasteriser with a depth per pixel) and written to images by `build/generate.js`. The six figures are from Pixel Agents, by Pablo De Lucca, MIT licence (the text is in `art/LICENSE-pixel-agents.txt`). Without this ready art, a build from scratch has to draw its own scene and figures.
 
-## Pronto quando
+## Watch out
 
-- `herdr-app check mods/herdr-ai-office` passa.
-- A paleta mostra as duas entradas, e cada uma abre o escritório.
-- Com a janela larga ou estreita, a cena aparece inteira e na proporção.
-- Cada agente da janela tem uma pessoa e um balão com o nome dele.
-- Um agente que começa a trabalhar caminha até um computador e digita; ao terminar sem você olhar, vai à sala de reunião; depois que você olha, vai descansar.
-- Um agente que espera você tem o balão na cor de alerta, piscando e pulando, e a contagem da barra pisca.
-- Quem passa atrás de uma mesa ou de uma parede fica escondido por ela.
-- O balão de quem trabalha mostra a última fala da tela do terminal.
-- Com alguém no fliperama, na sinuca, na água, no café ou na máquina de lanches, a coisa se mexe.
-- Um clique numa pessoa abre a espiada naquele agente.
-- Os botões "em ângulo" e "de cima" trocam a vista, e a escolha continua depois de fechar e abrir.
+- **A mod places images, it does not paint pixels.** So each figure is written beforehand, already sitting on each seat, with the furniture in front cut out: 37 seats × 6 figures, with two frames for whoever sits.
+- **Whoever walks has no cut-out image.** The walking figure is whole. To hide it behind furniture, each cell of the floor has a "cover": the bit of the scene that stands in front of someone there. The mod draws the person and, right after, the covers of the cells it went through in that step.
+- **Drawing order matters.** People are sorted by depth (whoever is nearer the viewer last), and each one's covers come with it.
+- **`.transition` needs a fixed `.id()`** per agent, or nothing slides. The seated figure and the walking one use the same box, with the feet at the same point, so the image swap does not jump.
+- **An element with `.loop("top")` cannot also have `.transition("top")`.** The bubble of whoever waits hops; the others slide.
+- **No timer for animation.** The timer only gives the walking step. Blinking, typing and the things of the room are `.loop`.
+- **A person that can be picked up has no `on_click`:** the mouse-up handler decides between a click and a drop, or both would fire.
+- **`on_size_change` and mouse positions come in window pixels:** divide by `settings().zoom`.
+- **The art's path** is relative to Herdr's home (`mods/herdr-ai-office/art/…`). Renamed the mod's folder? Change the `MOD` constant in `main.js` and the names in `mod.json`.
+- **The bubble's description follows Claude Code's screen** (`●` and `※ recap:`). For another agent it falls back to the terminal's title or the status.
+- **Limits:** 15 computers, 10 meeting chairs, 12 places of rest, 6 figures. Pool is not a game: the balls only go back and forth.
+
+## Done when
+
+- `herdr-app check mods/herdr-ai-office` passes.
+- The palette shows the two entries, and each opens the office.
+- With a wide or a narrow window, the scene shows whole and in proportion.
+- Each agent of the window has a person and a bubble with its name.
+- An agent that starts working walks to a computer and types; when it finishes without you looking, it walks to the meeting room; after you look, it goes to rest.
+- An agent that waits for you has its bubble in the alert colour, blinking and hopping, and the count in the bar blinks.
+- Whoever passes behind a desk or a wall is hidden by it.
+- The bubble of whoever works shows the last thing said on the terminal's screen.
+- With someone at the arcade, the pool table, the water, the coffee or the vending machine, the thing moves.
+- A click on a person opens the peek on that agent.
+- Dragging someone idle lifts them, kicking and asking for help, and dropping lands them at the nearest free place of rest.
+- The "angled" and "top-down" buttons change the view, and the choice is still there after closing and opening.

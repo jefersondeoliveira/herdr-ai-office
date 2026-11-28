@@ -1,8 +1,8 @@
 {
   "place": "none",
-  "title": "Escritório",
+  "title": "Office",
   "palette": [
-    { "title": "Escritório virtual: abrir numa aba", "command": "tab.new", "args": { "name": "Escritório", "mod": "herdr-ai-office" }, "words": "office agentes sessoes escritorio" },
-    { "title": "Escritório virtual: abrir por cima", "command": "mod.open", "args": { "name": "herdr-ai-office" }, "words": "office agentes sessoes escritorio" }
+    { "title": "Office: open in a tab", "command": "tab.new", "args": { "name": "Office", "mod": "herdr-ai-office" }, "words": "office agents sessions people escritorio" },
+    { "title": "Office: open on top", "command": "mod.open", "args": { "name": "herdr-ai-office" }, "words": "office agents sessions people escritorio" }
   ]
 }
