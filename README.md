@@ -2,7 +2,7 @@
 
 Um mod para o [Herdr app](https://herdr.dev/): as sessões dos agentes da sua janela aparecem como pessoas num escritório.
 
-> Estado: primeira versão. As regras têm testes, mas o desenho ainda não foi conferido numa janela do Herdr. Se algo aparecer torto, abra uma issue com a saída do `herdr-app check` ou um `herdr-app shot`.
+> Estado: a cena já foi conferida numa janela do Herdr. O andar, o chat e o terminal em janela têm testes das regras, mas ainda não foram conferidos numa janela. Se algo aparecer torto, abra uma issue com a saída do `herdr-app check` ou um `herdr-app shot`.
 
 ## Como usar
 
@@ -55,17 +55,21 @@ No `~/.config/herdr-app/keys.json`, na seção `global`, aponte uma tecla livre 
 
 ## O que aparece
 
-O escritório inteiro numa cena só, vista em ângulo: Desenvolvimento, Lounge, Copa, Sala de reunião, Sala de jogos e Sala de testes.
+O escritório inteiro numa cena só: Desenvolvimento, Lounge, Copa, Sala de reunião, Sala de jogos e Sala de testes.
+
+**Duas vistas**, trocadas pelos botões "vista" no topo, à direita: **em ângulo** (a do lab) e **de cima** (a planta em 2D). É o mesmo escritório, com as mesmas pessoas nos mesmos lugares. O Herdr guarda a escolha.
 
 - Cada agente é uma pessoa, com um balão sobre a cabeça: o nome e o que está fazendo.
 - No topo, a contagem por estado.
 
 | Estado do agente | Onde a pessoa fica | Balão |
 |---|---|---|
-| trabalhando | numa mesa da sala do papel | o título do terminal |
-| esperando você | numa mesa da sala do papel | "esperando você", piscando |
-| terminou | descansando | "terminou" |
+| trabalhando | num computador da sala do papel, digitando | o título do terminal |
+| esperando você | no lugar de trabalho | "❗ esperando você", na cor de alerta, piscando e pulando |
+| terminou | vai à sala de reunião avisar | "✅ terminou" |
 | ocioso | descansando | o lugar: no sofá, na sinuca, fazendo um café… |
+
+"Terminou" é o estado do Herdr para quem acabou sem você ver. Quando você olha o agente, o Herdr passa a chamá-lo de ocioso, e a pessoa sai da reunião para descansar.
 
 **O papel** sai do nome que você deu ao espaço, à aba ou ao pane:
 
@@ -75,24 +79,44 @@ O escritório inteiro numa cena só, vista em ângulo: Desenvolvimento, Lounge, 
 
 **Descansar** é ir para o lounge, a copa ou a sala de jogos.
 
-**Clique** numa pessoa ou no balão: o Herdr mostra aquele agente.
+**Andar:** quando o estado muda, a pessoa caminha até o lugar novo, desviando de parede e móvel. Quem tem trabalho vai depressa, quem está ocioso passeia. Agente novo entra pela porta. De vez em quando (mais ou menos uma vez por minuto, cada um), um ocioso levanta e vai para outro lugar de descanso livre.
+
+**Atenção:** além do balão, o contador "esperando você" do topo pisca enquanto houver alguém esperando.
 
 **Lugares:** 9 mesas no desenvolvimento, 6 na sala de testes, 10 cadeiras na reunião e 12 lugares de descanso. Sala cheia manda a pessoa para a sala seguinte. Há 6 figuras: do sétimo agente em diante, elas se repetem.
 
-As pessoas ficam paradas no lugar: não andam nem digitam.
+### Conversar com um agente
+
+Clique numa pessoa ou no balão. Abre o chat ao lado da cena:
+
+- **O que ele diz:** as últimas linhas da tela do terminal do agente, relidas a cada 3 segundos.
+- **Mandar um comando:** escreva na caixa e aperte Enter (ou "Enviar"). O texto é colado no terminal do agente, seguido de Enter, como o `hc send` faz.
+- **Terminal em janela:** abre o terminal de verdade do agente numa janela solta, ao lado do escritório. Dá para digitar nele. Arraste pela barra do título.
+- **Espiar:** a espiada do próprio Herdr sobre a aba.
+- **Ir até ele:** o Herdr mostra o pane do agente.
+
+Agente que está **esperando você** tem uma pergunta aberta no terminal. O chat não envia texto para ele, porque o texto responderia a pergunta às cegas: abra o terminal e responda lá.
+
+### O que ficou de fora, em relação à página do lab
+
+O jogo de sinuca, o fliperama aceso, arrastar as pessoas com o mouse, o quadro do Linear e o call center.
 
 ## O que o mod acessa
 
-Só a lista de agentes do próprio Herdr (`agents()`). Não usa rede, não roda programa e não lê arquivo fora da pasta dele.
+- A lista de agentes do próprio Herdr (`agents()`).
+- Com o chat aberto, o `hc` do Herdr (herdr-core), só para o agente clicado: `hc read` para ler a tela do terminal e `hc send` para entregar o que você escreveu.
+
+Não usa rede e não lê arquivo fora da pasta dele. Quem instala o mod pode mandar texto aos próprios agentes por ele: é o mesmo que digitar no terminal.
 
 ## Mexer no mod
 
-- `mods/herdr-ai-office/office.js`: as regras (sala, assento, figura, nomes). Sem desenho, para poder testar fora do Herdr.
-- `mods/herdr-ai-office/main.js`: o desenho.
+- `mods/herdr-ai-office/office.js`: as regras (sala, assento, figura, nomes, caminho, passeio). Sem desenho, para poder testar fora do Herdr.
+- `mods/herdr-ai-office/main.js`: o desenho e o chat.
 - `mods/herdr-ai-office/mod.json`: as entradas da paleta.
-- `mods/herdr-ai-office/scene.js` e `mods/herdr-ai-office/art/`: gerados, não edite.
+- `mods/herdr-ai-office/scene.js`: a lista das vistas.
+- `mods/herdr-ai-office/scene-angle.js`, `scene-top.js` e `mods/herdr-ai-office/art/`: gerados, não edite.
 
-Se renomear a pasta do mod, troque também o caminho `ART` no `main.js` e os nomes no `mod.json`.
+Se renomear a pasta do mod, troque também o nome `MOD` no `main.js` e os nomes no `mod.json`.
 
 Testes das regras (precisa do [Bun](https://bun.sh)):
 
@@ -109,7 +133,10 @@ bun build/generate.js
 ```
 
 - `build/office-scene.js` desenha o escritório por código (paredes, pisos e móveis, com profundidade por pixel).
+- As duas vistas saem desse mesmo desenho: o gerador só troca a projeção (a linha `VIEWS` do `build/generate.js`). Cada vista tem a sua pasta em `art/`.
 - `build/generate.js` grava a cena numa imagem e cada figura já sentada em cada assento, com a mesa ou a parede da frente recortada. Os assentos e as salas estão nesse arquivo.
+- Quem anda não tem como ser desenhado antes em cada ponto. Então o gerador grava os quadros de caminhada inteiros e, para cada célula do chão, uma "tampa": o pedaço da cena que fica na frente de quem está ali. O mod desenha a pessoa e, por cima, a tampa da célula.
+- O chão é uma grade de células de meio metro. O gerador marca as livres e o mod acha o caminho entre elas.
 
 Rode de novo depois de mexer na cena, nos assentos ou nas figuras, e commite o resultado.
 

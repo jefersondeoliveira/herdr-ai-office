@@ -5,12 +5,33 @@
 // once: the scene as one picture, and each figure already sitting on each seat, with the desk or the wall in front
 // of it cut out against the scene's depth. The mod then only puts one image over the other.
 //
-// Out: mods/herdr-ai-office/art/scene.png, art/people/<seat>-c<figure>.png and mods/herdr-ai-office/scene.js.
+// Who walks cannot be drawn beforehand in every place, so the walk has its own pieces: each figure's walking frames,
+// whole, and for each spot of the floor a "cover", the bit of the scene that stands in front of someone there (a
+// desk, a wall). The mod draws the walker and then the cover of where it is.
+//
+// There are two views of the same office, the same code drawing both: "angle" (the lab's, from a corner above) and
+// "top" (from straight above, the walls and furniture showing only their front). Each has its own pictures.
+//
+// Out, per view: mods/herdr-ai-office/art/<view>/scene.png, people/<seat>-c<figure>[b].png,
+// walk/c<figure>-<dir><frame>.png, cover/<cell>.png, and mods/herdr-ai-office/scene-<view>.js.
 
 import { deflateSync, inflateSync } from "node:zlib";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 
-const ROOT = new URL("../", import.meta.url), MOD = new URL("mods/herdr-ai-office/", ROOT), ART = new URL("art/", MOD);
+// The projection of each view, in office-scene.js's own terms: where the origin is, what a step east and a step
+// south are in the picture, and how tall a unit of height is. Null keeps the scene's own (the lab's).
+const VIEWS = { angle: null, top: "const OX=110,OY=215,EXX=40,EXY=0,EYX=0,EYY=40,EZ=18;" };
+const VIEW = process.argv[2];
+const ROOT = new URL("../", import.meta.url), MOD = new URL("mods/herdr-ai-office/", ROOT);
+if (!VIEW) {
+  // Each view in a run of its own: the scene's code draws once, into its own buffers.
+  await rm(new URL("art/", MOD), { recursive: true, force: true });
+  for (const view of Object.keys(VIEWS)) { const run = Bun.spawnSync([process.execPath, import.meta.path, view], { stdout: "inherit", stderr: "inherit" }); if (run.exitCode !== 0) process.exit(run.exitCode); }
+  await writeFile(new URL("art/LICENSE-pixel-agents.txt", MOD), await readFile(new URL("characters/LICENSE-pixel-agents.txt", import.meta.url)));
+  process.exit(0);
+}
+if (!(VIEW in VIEWS)) throw new Error(`no such view: ${VIEW}`);
+const ART = new URL(`art/${VIEW}/`, MOD);
 const CHARS = 6, PX = 2;      // PX: scene pixels per sprite pixel
 const OUT_SCALE = 2;          // the images go out twice as large, pixel for pixel: they stay sharp on a dense screen
 
@@ -56,8 +77,14 @@ function enlarge(w, h, rgba, n) {
 // ---- The scene, drawn outside a browser ----
 globalThis.window = globalThis;
 globalThis.ImageData = class { constructor(w, h) { this.width = w; this.height = h; this.data = new Uint8ClampedArray(w * h * 4); } };
-await import("./office-scene.js");
-const { AW, AH, S, EZ, DA, DB, proj, depth, image, devDesks, testDesks, callDesks, attendantDesk } = globalThis.SCENE;
+{
+  let source = await readFile(new URL("office-scene.js", import.meta.url), "utf8");
+  const own = "const OX=592,OY=180,EXX=36.2,EXY=7.6,EYX=-19.7,EYY=31.3,EZ=40;";
+  if (!source.includes(own)) throw new Error("office-scene.js changed its projection line");
+  if (VIEWS[VIEW]) source = source.replace(own, VIEWS[VIEW]);
+  new Function(source)();
+}
+const { AW, AH, S, EZ, DA, DB, proj, depth, image, blocks, devDesks, testDesks, callDesks, attendantDesk } = globalThis.SCENE;
 
 // Only the part of the picture that has the building, with a margin (room for the bubbles on top).
 const CROP = (() => {
@@ -91,11 +118,11 @@ const ROOMS = {
 // ---- One figure on one seat, against the scene's depth (the lab page's drawPerson, without what moves) ----
 const LEGS = 7, LEG_ROWS = 9;      // the sprite's leg rows, and how many they take sitting (the thighs come forward)
 const BOX = { left: 11 * PX, up: 32 * PX + 2, w: 22 * PX, h: 42 * PX + 2 };      // around the feet: room for the legs to the side
-function person(sheet, a) {
+function person(sheet, a, alt = 0) {
   const row = a.dir === "down" ? 0 : a.dir === "up" ? 1 : 2, mirror = a.dir === "left", sit = a.sit;
   // The sheet's typing and reading frames are seated figures: at a desk the typing one, reading on a sofa or at
   // the meeting table, and whoever stands keeps the standing frame.
-  const col = !sit ? 1 : a.act === "read" ? 5 : 3;
+  const col = !sit ? 1 : (a.act === "read" ? 5 : 3) + alt;      // alt: the second frame of typing or of reading
   const px = (sx, sy) => { const o = ((row * 32 + sy) * sheet.width + col * 16 + (mirror ? 15 - sx : sx)) * 4; return sheet.data[o + 3] < 128 ? null : o; };
   const body = sit ? 32 - LEGS : 32, p = proj(a.x, a.y, sit);
   const ax = Math.round(p[0]), ay = Math.round(p[1]) + (sit ? 2 * PX : 0), d0 = DA * a.x + DB * a.y + sit + 0.25;
@@ -122,9 +149,73 @@ function person(sheet, a) {
   return { out, box: { x: x0 - CROP.x, y: y0 - CROP.y, w: BOX.w, h: BOX.h }, head: { x: ax - CROP.x, y: ay - body * PX - CROP.y }, feet: ay };
 }
 
+// ---- Where one can walk (the lab page's grid): the floors, minus what stands on them, and only what connects to
+// the entrance. A seat is inside its chair, so its way starts and ends at the free cell nearest to it. ----
+const G = 0.5, GX0 = -2, GY0 = -4, GCOLS = 66, GROWS = 50, PAD = 0.16;
+const FLOORS = [[0, 0, 16.2, 10.8], [7, -3.4, 17.5, 3], [18.7, -3.4, 26.6, 3], [14.6, 7.4, 16.9, 10.8], [12.7, 10.8, 16.9, 21], [16.9, 3.3, 30, 12.3], [-1, 11.4, 11.9, 18.9], [11.9, 15.2, 12.7, 16.5], [16.9, 12.8, 30, 20]];
+const PASSAGES = [[17.3, 0.45, 18.9, 1.05], [11.6, 15.45, 13.3, 16.25]];
+const ENTRANCE = { x: 14.8, y: 20.4 };
+const inside = (r, x, y, pad) => x > r[0] - pad && x < r[2] + pad && y > r[1] - pad && y < r[3] + pad;
+const cellX = (c) => GX0 + (c + 0.5) * G, cellY = (r) => GY0 + (r + 0.5) * G;
+const free = new Uint8Array(GCOLS * GROWS);
+for (let j = 0; j < GROWS; j++) for (let i = 0; i < GCOLS; i++) {
+  const x = cellX(i), y = cellY(j);
+  free[j * GCOLS + i] = PASSAGES.some((r) => inside(r, x, y, 0)) || (FLOORS.some((r) => inside(r, x, y, -0.12)) && !blocks.some((r) => inside(r, x, y, PAD))) ? 1 : 0;
+}
+const cellOf = (x, y) => [Math.max(0, Math.min(GCOLS - 1, Math.floor((x - GX0) / G))), Math.max(0, Math.min(GROWS - 1, Math.floor((y - GY0) / G)))];
+{
+  const [c, r] = cellOf(ENTRANCE.x, ENTRANCE.y), start = r * GCOLS + c, seen = new Uint8Array(GCOLS * GROWS), queue = [start];
+  seen[start] = 1;
+  for (let q = 0; q < queue.length; q++) {
+    const k = queue[q], kc = k % GCOLS, kr = Math.floor(k / GCOLS);
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nc = kc + dc, nr = kr + dr, n = nr * GCOLS + nc; if (nc >= 0 && nr >= 0 && nc < GCOLS && nr < GROWS && free[n] && !seen[n]) { seen[n] = 1; queue.push(n); } }
+  }
+  for (let k = 0; k < free.length; k++) free[k] = seen[k];
+}
+function access(x, y) {
+  const [c0, r0] = cellOf(x, y);
+  if (free[r0 * GCOLS + c0]) return r0 * GCOLS + c0;
+  const floor = FLOORS.find((r) => inside(r, x, y, 0.05));
+  let best = null, bestD = Infinity;
+  for (let r = Math.max(0, r0 - 5); r <= Math.min(GROWS - 1, r0 + 5); r++) for (let c = Math.max(0, c0 - 5); c <= Math.min(GCOLS - 1, c0 + 5); c++) {
+    if (!free[r * GCOLS + c]) continue;
+    const d = Math.hypot(cellX(c) - x, cellY(r) - y);
+    if (d < bestD && (!floor || inside(floor, cellX(c), cellY(r), 0))) { best = r * GCOLS + c; bestD = d; }
+  }
+  if (best === null) throw new Error(`no free cell near ${x}, ${y}`);
+  return best;
+}
+
+// ---- A walking frame, whole, in the same box as a seated figure (the feet at the same point of it) ----
+function walker(sheet, dir, col) {
+  const row = dir === "down" ? 0 : dir === "up" ? 1 : 2, mirror = dir === "left", out = new Uint8Array(BOX.w * BOX.h * 4);
+  for (let sy = 0; sy < 32; sy++) for (let sx = 0; sx < 16; sx++) {
+    const o = ((row * 32 + sy) * sheet.width + col * 16 + (mirror ? 15 - sx : sx)) * 4; if (sheet.data[o + 3] < 128) continue;
+    for (let j = 0; j < PX; j++) for (let i = 0; i < PX; i++) { const k = ((BOX.up - (32 - sy) * PX + j) * BOX.w + BOX.left - 8 * PX + sx * PX + i) * 4; out[k] = sheet.data[o]; out[k + 1] = sheet.data[o + 1]; out[k + 2] = sheet.data[o + 2]; out[k + 3] = 255; }
+  }
+  return out;
+}
+// ---- The cover of a cell: the scene's pixels that stand in front of someone on their feet there. Wider than the
+// figure, since the walker is drawn between two cells too. Null when nothing covers. ----
+const COVER = { left: 10 * PX, up: 32 * PX, w: 20 * PX, h: 32 * PX };      // down to the feet: the floor before them covers nothing
+function cover(cell) {
+  const X = cellX(cell % GCOLS), Y = cellY(Math.floor(cell / GCOLS)), p = proj(X, Y, 0), ax = Math.round(p[0]), ay = Math.round(p[1]), d0 = DA * X + DB * Y + 0.25;
+  const x0 = ax - COVER.left, y0 = ay - COVER.up, out = new Uint8Array(COVER.w * COVER.h * 4);
+  let any = false;
+  for (let j = 0; j < COVER.h; j++) for (let i = 0; i < COVER.w; i++) {
+    const x = x0 + i, y = y0 + j; if (x < 0 || y < 0 || x >= AW || y >= AH) continue;
+    const k = y * AW + x, d = d0 + Math.max(0, (ay - y) / S) / EZ;
+    if (depth[k] <= -1e8 || d >= depth[k] - 1e-4) continue;
+    out.set(image.data.subarray(k * 4, k * 4 + 3), (j * COVER.w + i) * 4); out[(j * COVER.w + i) * 4 + 3] = 255; any = true;
+  }
+  return any ? { out, x: x0 - CROP.x, y: y0 - CROP.y } : null;
+}
+
 // ---- Out ----
 await rm(ART, { recursive: true, force: true });
 await mkdir(new URL("people/", ART), { recursive: true });
+await mkdir(new URL("walk/", ART), { recursive: true });
+await mkdir(new URL("cover/", ART), { recursive: true });
 
 const scene = new Uint8Array(CROP.w * CROP.h * 4);
 for (let y = 0; y < CROP.h; y++) scene.set(image.data.subarray(((y + CROP.y) * AW + CROP.x) * 4, ((y + CROP.y) * AW + CROP.x + CROP.w) * 4), y * CROP.w * 4);
@@ -142,17 +233,39 @@ for (const [room, places] of Object.entries(ROOMS)) {
       const drawn = person(sheet, place); shape = drawn;
       await writeFile(new URL(`people/${room}${i}-c${c}.png`, ART), encodePng(BOX.w * OUT_SCALE, BOX.h * OUT_SCALE, enlarge(BOX.w, BOX.h, drawn.out, OUT_SCALE)));
       files++;
+      // Who sits has a second frame: the hands on the keyboard, the page of the book.
+      if (place.sit) { await writeFile(new URL(`people/${room}${i}-c${c}b.png`, ART), encodePng(BOX.w * OUT_SCALE, BOX.h * OUT_SCALE, enlarge(BOX.w, BOX.h, person(sheet, place, 1).out, OUT_SCALE))); files++; }
     }
-    seats[room].push({ id: `${room}${i}`, ...shape.box, hx: shape.head.x, hy: shape.head.y, feet: shape.feet, ...(place.label ? { label: place.label } : {}) });
+    seats[room].push({ id: `${room}${i}`, ...shape.box, hx: shape.head.x, hy: shape.head.y, d: +(DA * place.x + DB * place.y).toFixed(3), cell: access(place.x, place.y), ...(place.sit ? { sit: 1 } : {}), ...(place.label ? { label: place.label } : {}) });
   }
 }
+let walks = 0, covers = 0;
+for (const [c, sheet] of sheets.entries()) for (const dir of ["down", "up", "right", "left"]) for (let f = 0; f < 3; f++) {
+  await writeFile(new URL(`walk/c${c}-${dir}${f}.png`, ART), encodePng(BOX.w * OUT_SCALE, BOX.h * OUT_SCALE, enlarge(BOX.w, BOX.h, walker(sheet, dir, f), OUT_SCALE))); walks++;
+}
+const covered = {};
+for (let cell = 0; cell < free.length; cell++) {
+  if (!free[cell]) continue;
+  const cv = cover(cell); if (!cv) continue;
+  await writeFile(new URL(`cover/${cell}.png`, ART), encodePng(COVER.w * OUT_SCALE, COVER.h * OUT_SCALE, enlarge(COVER.w, COVER.h, cv.out, OUT_SCALE)));
+  covered[cell] = [cv.x, cv.y]; covers++;
+}
+// Where a point of the floor is in the picture: the projection is a plane, so three numbers a side say it all.
+const o = proj(0, 0, 0), ux = proj(1, 0, 0), uy = proj(0, 1, 0);
+const grid = { g: G, x0: GX0, y0: GY0, cols: GCOLS, rows: GROWS, door: access(ENTRANCE.x, ENTRANCE.y), free: [...free].join(""),
+  ox: o[0] - CROP.x, oy: o[1] - CROP.y, xx: ux[0] - o[0], xy: ux[1] - o[1], yx: uy[0] - o[0], yy: uy[1] - o[1], da: DA, db: DB };
 const tag = (text, X, Y, Z) => { const [x, y] = proj(X, Y, Z); return { text, x: Math.round(x - CROP.x), y: Math.round(y - CROP.y) }; };
 const labels = [tag("Desenvolvimento", 0.3, 0, 2.75), tag("Lounge", 7.4, -3.4, 2.75), tag("Copa", 19, -3.4, 2.75), tag("Sala de reunião", 17.2, 3.3, 1.8), tag("Sala de jogos", -0.6, 11.4, 2.05), tag("Sala de testes", 17.2, 12.8, 1.8)];
-await writeFile(new URL("scene.js", MOD), `// Generated by build/generate.js: do not edit. Sizes and places are in the scene's own pixels (the picture is ${CROP.w} x ${CROP.h}).
-export const SCENE = ${JSON.stringify({ w: CROP.w, h: CROP.h, figures: CHARS })};
-/** Each seat: the box of its figure's image (x, y, w, h), the top of the head (hx, hy), and how low the feet are. */
+await writeFile(new URL(`scene-${VIEW}.js`, MOD), `// Generated by build/generate.js: do not edit. Sizes and places are in the scene's own pixels (the picture is ${CROP.w} x ${CROP.h}).
+export const SCENE = ${JSON.stringify({ w: CROP.w, h: CROP.h, figures: CHARS, box: BOX, cover: { w: COVER.w, h: COVER.h } })};
+/** Each seat: the box of its figure's image (x, y, w, h), the top of the head (hx, hy), how near the viewer it is (d),
+ *  the cell of the floor one walks to (cell), and whether one sits there (then the figure has a second frame). */
 export const SEATS = ${JSON.stringify(seats, null, 1).replace(/\n\s+(?="|\})/g, " ").replace(/\{ /g, "{ ")};
 export const LABELS = ${JSON.stringify(labels)};
+/** The floor in cells of \`g\`: which are free (a digit each, row by row), the door's cell, and where a point of the
+ *  floor is in the picture: x = ox + X * xx + Y * yx, y = oy + X * xy + Y * yy; how near the viewer: X * da + Y * db. */
+export const GRID = ${JSON.stringify(grid)};
+/** The cells with a cover (art/cover/<cell>.png) and where its top left corner goes. */
+export const COVERS = ${JSON.stringify(covered)};
 `);
-await writeFile(new URL("LICENSE-pixel-agents.txt", ART), await readFile(new URL("characters/LICENSE-pixel-agents.txt", import.meta.url)));
-console.log(`scene ${CROP.w}x${CROP.h} (x${OUT_SCALE}), ${files} figures, seats:`, Object.fromEntries(Object.entries(seats).map(([k, v]) => [k, v.length])));
+console.log(`${VIEW}: scene ${CROP.w}x${CROP.h} (x${OUT_SCALE}), ${files} seated figures, ${walks} walking frames, ${covers} covers of ${free.reduce((a, b) => a + b, 0)} free cells, seats:`, Object.fromEntries(Object.entries(seats).map(([k, v]) => [k, v.length])));

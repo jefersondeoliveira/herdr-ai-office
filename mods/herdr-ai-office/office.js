@@ -12,10 +12,11 @@ export function roleOf(agent) {
 }
 
 /**
- * Who works, or waits for the person, stays in the room of the role: a desk of the development, a desk of the test
- * room, a chair of the meeting room. Who finished or is idle rests: lounge, kitchen, games room.
+ * Who works, or waits for the person, stays in the room of the role: a computer of the development, a computer of
+ * the test room, a chair of the meeting room. Who finished goes to the meeting room to say so, and stays there until
+ * the person looks (Herdr then calls it idle). Who is idle rests: lounge, kitchen, games room.
  */
-export const roomOf = (agent) => (agent.status === "working" || agent.status === "blocked" ? roleOf(agent) : "idle");
+export const roomOf = (agent) => (agent.status === "working" || agent.status === "blocked" ? roleOf(agent) : agent.status === "done" ? "review" : "idle");
 
 /** A full room sends its people to the next one of this list. */
 const OVERFLOW = { dev: ["dev", "test", "review", "idle"], test: ["test", "dev", "review", "idle"], review: ["review", "dev", "test", "idle"], idle: ["idle", "review", "test", "dev"] };
@@ -69,7 +70,96 @@ export function assign(agents, labels, seats, looks, capacity, figures) {
 export function doing(agent, seat) {
   if (agent.status === "working") { const title = cleanTitle(agent.title); if (title) return short(title, 34); }
   if (agent.status === "idle" && seat?.label) return seat.label;
+  if (agent.status === "blocked") return "❗ esperando você";
+  if (agent.status === "done") return "✅ terminou";
   return STATUS[agent.status] ?? STATUS.unknown;
+}
+
+// ---- Walking. The floor is a grid of cells (scene.js: GRID); a way goes from cell to cell around walls and furniture. ----
+
+/** The free cells of the grid, one byte each. */
+export const floor = (grid) => Uint8Array.from(grid.free, (c) => +c);
+
+/** The cells to walk through from one cell to another, the last one included (breadth-first, a diagonal only between
+ *  free cells). Empty when already there, or when there is no way. */
+export function route(grid, free, from, to) {
+  if (from === to) return [];
+  const prev = new Int32Array(free.length).fill(-2); prev[from] = -1;
+  const queue = [from];
+  for (let q = 0; q < queue.length && prev[to] === -2; q++) {
+    const k = queue[q], c = k % grid.cols, r = Math.floor(k / grid.cols);
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const nc = c + dc, nr = r + dr; if (nc < 0 || nr < 0 || nc >= grid.cols || nr >= grid.rows) continue;
+      const n = nr * grid.cols + nc; if (prev[n] !== -2 || !free[n]) continue;
+      if (dc && dr && !(free[nr * grid.cols + c] && free[r * grid.cols + nc])) continue;
+      prev[n] = k; queue.push(n);
+    }
+  }
+  if (prev[to] === -2) return [];
+  const path = [];
+  for (let k = to; k !== from; k = prev[k]) path.unshift(k);
+  return path;
+}
+
+/** Where the feet of someone on a cell are in the picture, and how near the viewer they stand. */
+export function spot(grid, cell) {
+  const X = grid.x0 + ((cell % grid.cols) + 0.5) * grid.g, Y = grid.y0 + (Math.floor(cell / grid.cols) + 0.5) * grid.g;
+  return { x: Math.round(grid.ox + X * grid.xx + Y * grid.yx), y: Math.round(grid.oy + X * grid.xy + Y * grid.yy), d: X * grid.da + Y * grid.db };
+}
+
+/**
+ * Sets each agent on the way to its seat. `moves`: address -> { cell, path, goal, seat, dir, frame, trail, run },
+ * changed here. `seat` is the seat the agent sits on now, null while on the way to `goal`. Who is already there at
+ * the first look starts seated; who comes later walks in by the door. Who works hurries, the idle stroll.
+ */
+export function head(agents, seats, moves, seatOf, grid, free, first) {
+  const here = new Set(agents.map((a) => a.address));
+  for (const id of [...moves.keys()]) if (!here.has(id)) moves.delete(id);
+  for (const a of agents) {
+    const s = seats.get(a.address), seat = seatOf(s.room, s.index);
+    let m = moves.get(a.address);
+    if (!m) { m = first ? { cell: seat.cell, path: [], goal: seat.id, seat: seat.id } : { cell: grid.door, path: [], goal: null, seat: null }; Object.assign(m, { dir: "down", frame: 0, trail: [] }); moves.set(a.address, m); }
+    m.run = a.status !== "idle";
+    if (m.goal === seat.id) continue;
+    m.goal = seat.id; m.seat = null; m.path = route(grid, free, m.cell, seat.cell); m.trail = [];
+  }
+}
+
+/** One step of the walk for everybody on the way: a cell for who strolls, three for who hurries. Arrived, one sits
+ *  at the next step. True when anything moved. */
+export function advance(moves, grid) {
+  let moved = false;
+  for (const m of moves.values()) {
+    if (m.seat !== null) continue;
+    moved = true;
+    if (m.path.length === 0) { m.seat = m.goal; m.trail = []; continue; }
+    const from = m.cell, passed = m.path.splice(0, m.run ? 3 : 1), to = passed[passed.length - 1];
+    const dx = (to % grid.cols) - (from % grid.cols), dy = Math.floor(to / grid.cols) - Math.floor(from / grid.cols);
+    m.dir = Math.abs(dy) >= Math.abs(dx) ? (dy > 0 ? "down" : "up") : dx > 0 ? "right" : "left";
+    m.trail = [from, ...passed]; m.cell = to; m.frame++;
+  }
+  return moved;
+}
+
+/** Now and then someone idle and settled gets up and goes to another free place of rest. True when anyone did. */
+export function wander(agents, seats, moves, capacity, chance, random = Math.random) {
+  let went = false;
+  for (const a of agents) {
+    const s = seats.get(a.address), m = moves.get(a.address);
+    if (a.status !== "idle" || !s || s.room !== "idle" || !m || m.seat === null || random() >= chance) continue;
+    const taken = new Set([...seats.values()].filter((x) => x.room === "idle").map((x) => x.index));
+    const open = [...Array(capacity).keys()].filter((i) => !taken.has(i));
+    if (open.length === 0) continue;
+    s.index = open[Math.floor(random() * open.length)]; went = true;
+  }
+  return went;
+}
+
+/** The last lines of a terminal's screen that say something, for the chat: no empty tail, at most `n`. */
+export function tail(text, n) {
+  const lines = (text ?? "").replace(/\r/g, "").split("\n").map((l) => l.trimEnd());
+  while (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
+  return lines.slice(-n);
 }
 
 /** The scene, whole, inside a block of `width` x `height` under a header: how wide it is drawn, and where. */
