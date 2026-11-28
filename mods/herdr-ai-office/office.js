@@ -168,13 +168,6 @@ export function wander(agents, seats, moves, capacity, chance, random = Math.ran
   return went;
 }
 
-/** The last lines of a terminal's screen that say something, for the chat: no empty tail, at most `n`. */
-export function tail(text, n) {
-  const lines = (text ?? "").replace(/\r/g, "").split("\n").map((l) => l.trimEnd());
-  while (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
-  return lines.slice(-n);
-}
-
 /** The scene, whole, inside a block of `width` x `height` under a header: how wide it is drawn, and where. */
 export function fit(width, height, scene, header = 30, pad = 6) {
   const w = Math.max(160, Math.floor(Math.min(width - pad * 2, (height - header - pad * 2) * (scene.w / scene.h))));

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { advance, assign, cleanTitle, doing, fit, floor, gist, head, names, roomOf, route, spot, tail, wander } from "../mods/herdr-ai-office/office.js";
+import { advance, assign, cleanTitle, doing, fit, floor, gist, head, names, roomOf, route, spot, wander } from "../mods/herdr-ai-office/office.js";
 import { VIEWS, VIEW_NAMES } from "../mods/herdr-ai-office/scene.js";
 
 const { COVERS, GRID, SCENE, SEATS } = VIEWS.angle;
@@ -232,9 +232,4 @@ describe("walking", () => {
     expect(seats.get("t1").index).toBe(before);
   });
 
-  test("the chat shows the end of the terminal's screen, without its empty tail", () => {
-    expect(tail("a\n\n  b  \n\n\n", 5)).toEqual(["a", "", "  b"]);
-    expect(tail("1\n2\n3\n4", 2)).toEqual(["3", "4"]);
-    expect(tail(null, 3)).toEqual([]);
-  });
 });
