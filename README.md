@@ -8,7 +8,13 @@ A mod for the [Herdr app](https://herdr.dev/): the agents of your window show up
 
 The mod goes on the computer where the Herdr **window** runs (not on the server where the agents run).
 
-**With your agent:** in Herdr, ask your agent to add the mod from this repository (or from its page in the Herdr mods gallery).
+**With your agent:** in Herdr, give your agent this line:
+
+```
+Read ~/.config/herdr-app/AGENTS.md, then add this mod: https://github.com/jefersondeoliveira/herdr-ai-office/tree/main
+```
+
+It is the same line the [Herdr mods gallery](https://herdr.dev/mods) gives for each mod. The agent reads Herdr's own guide and copies the mod into place.
 
 **By hand:**
 
