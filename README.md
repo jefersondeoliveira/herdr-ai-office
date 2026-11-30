@@ -92,6 +92,8 @@ The whole office in one scene: Development, Lounge, Kitchen, Meeting room, Games
 
 **Walking:** when the status changes, the person walks to the new place, around walls and furniture. Whoever has work hurries, the idle stroll. A new agent comes in by the door. Now and then (about once a minute each), someone idle gets up and goes to another free place of rest.
 
+**Overlapping bubbles:** the bubble of whoever waits for you is always drawn over the others. Of the rest, the one under the mouse comes to the front, so you can read it.
+
 **Attention:** Herdr only calls an agent blocked when a dialog is on its screen. An agent that ends its turn asking you something ("Can I push?", "waiting for your ok") is "done" for Herdr, so the mod reads the last paragraph of its last message: when it ends in a question or says it waits for you (English or Portuguese), that agent counts as waiting for you, in the meeting room, until you look at it. Besides the bubble, the "waiting for you" count at the top blinks while anyone is waiting.
 
 **Things answer** whoever uses them: with someone at the arcade, the screen plays; at the pool table, the balls roll; the water bubbles, the coffee steams and the vending machine lights up. It is a simple version: lights that blink and balls that go back and forth.

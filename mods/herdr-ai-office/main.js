@@ -44,6 +44,7 @@ export default class Office extends View {
     this.ticks = 0;
     this.said = new Map();  // address -> what its screen says it is doing
     this.asked = new Map(); // address -> the question on its screen, while it waits for the person
+    this.over = null;       // address of the bubble under the mouse: it is drawn over its neighbours
     this.left = new Map();  // address -> what it left for the person to answer, while it is done
     this.turn = 0;
     this.hold = null;       // who is in the air, carried by the mouse: { address, x, y, sx, sy, moved, t0 }
@@ -161,12 +162,16 @@ export default class Office extends View {
     if (this.hold) { const a = all.find((x) => x.address === this.hold.address); if (!a || a.status !== "idle") { if (a && this.hold.moved) this.paf = { x: this.hold.x, y: this.hold.y, until: this.ticks + 4 }; this.hold = null; } }
     const flying = this.hold?.moved ? people.find((p) => p.a.address === this.hold.address) : null, ground = people.filter((p) => p !== flying);
 
+    // Bubbles overlap. Whoever waits for you is drawn last, over the others; of the rest, the one under the mouse.
+    const rank = (p) => (calls(p.a) ? 2 : 0) + (p.a.address === this.over ? 1 : 0);
+    const front = ground.map((p, i) => [p, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([p]) => p);
+
     const scene = div().id("office-scene").relative().flex_none().w(f.w).h(f.h)
       .on_window_mouse_move((e, cx) => this.drag(e, cx)).on_window_mouse_up("left", (_e, cx) => this.drop(cx))
       .child(image(`${V.art}/scene.png`).absolute().top(0).left(0).w(f.w).h(f.h))
       .children(this.things(V.ITEMS, new Set(ground.filter((p) => !p.m && p.seat.act).map((p) => p.seat.act)), f))
       .children(ground.flatMap((p) => this.person(p, V, f, px)))
-      .children(ground.map((p) => this.bubble(p, labels.get(p.a.address), f, t)))
+      .children(front.map((p) => this.bubble(p, labels.get(p.a.address), f, t)))
       .when(Boolean(flying), (el) => el.children(this.carried(flying.a, labels.get(flying.a.address), V, f, t)))
       .when(Boolean(this.paf), (el) => el.child(div().absolute().left(this.paf.x - 30).top(this.paf.y - 36 * f.k - 24).px(8).py(2).rounded(6).bg("#ffd166")
         .text_size(13).font_semibold().text_color(NIGHT).child("💥 paf!")));
@@ -254,6 +259,7 @@ export default class Office extends View {
       .when(blocked && !m, (el) => el.loop("top", { from: top, to: top - 5, period: 700 }))
       .child(v_flex().id(`b-${a.address}`).max_w(BUBBLE_W).px(6).py(2).rounded(6).bg(blocked ? t.blocked : t.popover).border(1).border_color(color).text_size(10)
         .cursor_pointer().on_click(() => this.peek(a.address)).hover((s) => s.opacity(0.85))
+        .on_hover((hovered, cx) => { const over = hovered ? a.address : this.over === a.address ? null : this.over; if (over !== this.over) { this.over = over; cx.notify(); } })
         .when(blocked, (el) => el.loop("opacity", { from: 0.55, to: 1, period: 900 }))
         .child(h_flex().gap(4).items_center()
           .child(div().w(6).h(6).rounded(3).flex_none().bg(blocked ? NIGHT : color))

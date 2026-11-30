@@ -62,7 +62,7 @@ One mod, `mods/herdr-ai-office/`, with no layout of its own and no `props`:
 
 - **A mod places images, it does not paint pixels.** So each figure is written beforehand, already sitting on each seat, with the furniture in front cut out: 37 seats × 6 figures, with two frames for whoever sits.
 - **Whoever walks has no cut-out image.** The walking figure is whole. To hide it behind furniture, each cell of the floor has a "cover": the bit of the scene that stands in front of someone there. The mod draws the person and, right after, the covers of the cells it went through in that step.
-- **Drawing order matters.** People are sorted by depth (whoever is nearer the viewer last), and each one's covers come with it.
+- **Drawing order matters.** People are sorted by depth (whoever is nearer the viewer last), and each one's covers come with it. Bubbles are drawn after all people, in the same order, except: the bubbles of whoever waits for you come last (always on top), and among the others the one under the mouse (`.on_hover`) is raised over its neighbours.
 - **`.transition` needs a fixed `.id()`** per agent, or nothing slides. The seated figure and the walking one use the same box, with the feet at the same point, so the image swap does not jump.
 - **An element with `.loop("top")` cannot also have `.transition("top")`.** The bubble of whoever waits hops; the others slide.
 - **No timer for animation.** The timer only gives the walking step. Blinking, typing and the things of the room are `.loop`.
