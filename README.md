@@ -35,11 +35,25 @@ No restart needed: Herdr loads the folder by itself.
 
 ### Update
 
+Herdr does not update mods by itself: an installed mod is a copy of the files, and it stays as it is. New versions show up in this repository.
+
+**Installed with your agent:** give it this line. Saying "replacing" matters: by Herdr's guide an agent never overwrites a mod, so the plain install line would add a second copy under another name.
+
+```
+Update the herdr-ai-office mod from https://github.com/jefersondeoliveira/herdr-ai-office/tree/main, replacing the installed folder.
+```
+
+Or delete `~/.config/herdr-app/mods/herdr-ai-office` and add the mod again.
+
+**Installed by hand:**
+
 ```sh
 ./install.sh --update
 ```
 
 Pulls the latest version (`git pull`) and replaces the installed one.
+
+Either way the whole folder is replaced, so a change made to the installed files is lost.
 
 ### Remove
 
