@@ -18,20 +18,24 @@ It is the same line the [Herdr mods gallery](https://herdr.dev/mods) gives for e
 
 **By hand:**
 
-1. Clone the repository and run the installer:
+Clone the repository and run the installer:
 
-   ```sh
-   git clone https://github.com/jefersondeoliveira/herdr-ai-office.git
-   cd herdr-ai-office
-   ./install.sh
-   ```
-
-2. In Herdr, open the command palette (**Cmd+Shift+P** on macOS, **Ctrl+Shift+P** on Linux) and pick one:
-
-   - **Office: open in a tab**
-   - **Office: open on top** (calling it again closes it)
+```sh
+git clone https://github.com/jefersondeoliveira/herdr-ai-office.git
+cd herdr-ai-office
+./install.sh
+```
 
 No restart needed: Herdr loads the folder by itself.
+
+### Open
+
+The mod does not open by itself and adds no button to the window. In Herdr, open the command palette (**Cmd+Shift+P** on macOS, **Ctrl+Shift+P** on Linux), type "Office" and pick one:
+
+- **Office: open in a tab**: the office becomes a tab, beside your terminals. Close it like any tab.
+- **Office: open on top**: the office covers the window. Calling it again closes it.
+
+It shows the agents of that Herdr window. For a key of your own, see "Keyboard shortcut" below.
 
 ### Update
 
